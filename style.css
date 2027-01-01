@@ -63,22 +63,34 @@ sub{font-size:.75em;line-height:0}
 #sparkTool.armed{background:#fde3f1;outline:4px solid var(--pink);outline-offset:2px}
 .controls{font-size:14px;color:var(--soft)}
 
-#levels{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-#levels .part{grid-column:1/-1;font-weight:900;font-size:18px;margin:6px 0 -4px}
-#levels button{width:100%;height:100%;display:grid;gap:6px;align-content:start;text-align:left;padding:8px 8px 12px;font-size:15px;position:relative}
-#levels svg{width:100%;height:78px;background:var(--sun2);border-radius:10px;padding:6px}
-#levels small{color:var(--soft);font-weight:500}
-#levels .done svg{background:var(--mint)}
-#levels .done::after{content:'✓';position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:50%;background:var(--leaf);color:#fff;display:grid;place-items:center;font-weight:900;border:3px solid var(--ink)}
-#levels button:disabled{cursor:default;background:#f3f0f7;border-color:#c9c3d4;color:#8c8499}
-#levels button:disabled svg{filter:grayscale(1) opacity(.4)}
+/* ---------- chapter and level cards ---------- */
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cards button{width:100%;height:100%;display:grid;gap:6px;align-content:start;text-align:left;padding:8px 8px 12px;font-size:15px;position:relative}
+.cards svg{width:100%;height:78px;background:var(--sun2);border-radius:10px;padding:6px}
+.cards small{color:var(--soft);font-weight:500}
+.cards .done svg{background:var(--mint)}
+.cards .done::after{content:'✓';position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:50%;background:var(--leaf);color:#fff;display:grid;place-items:center;font-weight:900;border:3px solid var(--ink)}
+.cards button:disabled{cursor:default;background:#f3f0f7;border-color:#c9c3d4;color:#8c8499}
+.cards button:disabled svg{filter:grayscale(1) opacity(.4)}
+#chapters{grid-template-columns:repeat(2,minmax(0,1fr))}#chapters span{font-size:18px;font-weight:900}#chapters svg{height:96px}
+
+/* ---------- lessons ---------- */
+.lessonArt{display:grid;gap:10px;background:var(--sun2);border-radius:16px;padding:12px}
+.lessonArt>svg,.lessonArt>[data-pic]>svg{display:block;width:100%;height:auto;max-height:250px}
+.controls-row{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:700;color:var(--soft)}
+.controls-row input{flex:1;max-width:260px;accent-color:var(--pink);height:28px}
+.controls-row button:disabled{opacity:.4;cursor:default}
+.caption{text-align:center;font-size:15px}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 8px;font-size:14px;font-weight:700}
+.legend i{width:16px;height:16px;border-radius:5px;border:2px solid var(--ink);margin-left:8px}
+.tapped{display:flex;align-items:center;gap:12px;background:#fff;border-radius:12px;padding:6px 12px}.lessonArt .tapped svg{width:96px;height:96px;flex:none}.tapped p{font-size:15px}
 
 @media(max-width:600px){
   #hud{gap:10px;padding:6px 10px 2px}.level b{font-size:17px}#hud button{padding:8px 7px;font-size:13px}#hud nav{gap:4px}#restartBtn{min-width:38px}
   #goals{padding:4px 8px 8px;gap:6px;height:124px}
   .goal{grid-template-columns:minmax(0,1fr);text-align:center;padding:5px 7px;gap:2px}
   .goal.equation b{font-size:14px}.goal.equation small{font-size:11px;line-height:1.2}.goal.equation .atoms em{display:none}.goal svg{height:54px}.goal h3{font-size:14px}.goal h3.long{font-size:12px}.goal p{font-size:13px}.dots{justify-content:center;margin-top:3px}.dots i{width:13px;height:13px}
-  #levels{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}#chapters{grid-template-columns:1fr}#chapters button{grid-template-columns:110px 1fr;align-items:center;column-gap:12px}#chapters svg{grid-row:span 2;height:70px}
   #tools{left:8px;bottom:8px}#sparkTool{width:68px;font-size:12px}#sparkTool svg{width:34px;height:34px}
   #stage:has(#tools:not([hidden])) #tip{bottom:auto;top:10px}
   .panel{gap:13px}.lead{font-size:16px}h2{font-size:28px}

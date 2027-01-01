@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Molecule Rush</title>
-<meta name="claude:search" content="Molecule Rush is a chemistry learning game played in the browser. Players drag cartoon atoms with hands together to build real molecules such as water, methane, carbon dioxide and nitrogen. Each level teaches one idea: atoms and molecules, chemical formulas, bonds, noble gases, double and triple bonds.">
+<meta name="claude:search" content="Molecule Rush is a chemistry learning game played in the browser. Players drag cartoon atoms with hands together to build real molecules such as water, methane, carbon dioxide and nitrogen. Short picture lessons explain atoms, the particles inside them, electron shells and the periodic table, and each level teaches one idea: formulas, bonds, element families and reactions.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -30,9 +30,28 @@
 <section class="sheet" id="title">
   <div class="panel">
     <h1>Molecule Rush</h1>
-    <p class="lead">Everything is made of atoms. Build real molecules with your own hands, and learn one idea of chemistry in every level.</p>
-    <ol id="levels"></ol>
+    <p class="lead">Everything is made of atoms. See how they work in short picture lessons, then build real molecules with your own hands.</p>
+    <ol id="chapters" class="cards"></ol>
     <p class="row"><button class="main" id="playBtn"></button></p>
+  </div>
+</section>
+
+<section class="sheet" id="chapter" hidden>
+  <div class="panel">
+    <small class="kicker" id="chapterNum"></small>
+    <h2 id="chapterTitle"></h2>
+    <ol id="items" class="cards"></ol>
+    <p class="row"><button class="main" id="chapterPlay"></button><button id="chaptersBtn">All chapters</button></p>
+  </div>
+</section>
+
+<section class="sheet" id="lesson" hidden>
+  <div class="panel small">
+    <small class="kicker" id="lessonNum"></small>
+    <h2 id="lessonTitle"></h2>
+    <div class="lessonArt" id="lessonArt"></div>
+    <p class="lead" id="lessonText"></p>
+    <p class="row"><button class="main" id="lessonNext"></button><button id="lessonBack"></button></p>
   </div>
 </section>
 
@@ -55,13 +74,16 @@
     <h2 id="doneTitle"></h2>
     <div class="art" id="doneArt"></div>
     <p class="lead" id="doneText"></p>
-    <p class="row"><button class="main" id="nextBtn"></button><button id="allBtn">All levels</button></p>
+    <p class="row"><button class="main" id="nextBtn"></button><button id="allBtn">Chapter</button></p>
   </div>
 </section>
+<script src="elements.js"></script>
 <script src="molecules.js"></script>
 <script src="levels.js"></script>
+<script src="lessons.js"></script>
 <script src="rules.js"></script>
 <script src="sound.js"></script>
+<script src="lessonart.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

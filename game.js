@@ -2,12 +2,8 @@
 {
 const $ = id => document.getElementById(id);
 const INK = '#1d1926';
-const LOOK = {                 // body colour, shaded side, letter colour
-  H: ['#ffffff', '#d9dbe8', INK], O: ['#e3262e', '#b3141f', '#fff'], N: ['#2464d8', '#1747a3', '#fff'],
-  C: ['#46404f', '#2c2733', '#fff'], He: ['#7fe0dc', '#4fbdb9', INK],
-  F: ['#bdf06e', '#93c94a', INK], Cl: ['#2fa84f', '#1d7d37', '#fff'], S: ['#fff27a', '#e0c93c', INK],
-};
-const ELEMENTS = { H: 'Hydrogen', O: 'Oxygen', N: 'Nitrogen', C: 'Carbon', He: 'Helium', F: 'Fluorine', Cl: 'Chlorine', S: 'Sulfur' };
+const LOOK = globalThis.LOOK;  // from elements.js
+const NAMES = Object.fromEntries(globalThis.ELEMENTS.map(([symbol, name]) => [symbol, name]));
 // Tools the player can use in some levels. The text is shown on the level's idea sheet.
 const TOOLS = {
   spark: { name: 'The spark', text: 'A spark is a quick kick of energy. Breaking a bond always takes energy. The push a reaction needs to get started is called its activation energy.' },
@@ -23,8 +19,28 @@ const store = {
 };
 let finished = store.get('finished', []);     // numbers of the levels already completed
 Sound.on = store.get('sound', true);
+let read = store.get('read', []);             // ids of the lessons already read
 const unlocked = i => i === 0 || finished.includes(i - 1) || finished.includes(i);
-const nextLevel = () => { const i = LEVELS.findIndex((_, i) => !finished.includes(i)); return i < 0 ? LEVELS.length - 1 : i; };
+
+// ---------- the course: lessons and levels in order, in chapters ----------
+// Each lesson sits just before the level it prepares for. A chapter is one part of LEVELS.
+const COURSE = LEVELS.flatMap((L, i) => [...LESSONS.filter(x => x.before === i).map(lesson => ({ lesson })), { level: i }]);
+const partOf = item => LEVELS[item.level ?? item.lesson.before].part;
+const CHAPTERS = [...new Set(LEVELS.map(L => L.part))].map(part => ({ part, items: COURSE.filter(item => partOf(item) === part) }));
+const isDone = item => item.lesson ? read.includes(item.lesson.id) : finished.includes(item.level);
+const isOpen = item => item.lesson ? unlocked(item.lesson.before) || isDone(item) : unlocked(item.level);
+const chapterOf = item => CHAPTERS.findIndex(c => c.part === partOf(item));
+const where = item => COURSE.findIndex(x => item.lesson ? x.lesson === item.lesson : x.level === item.level);
+const after = item => COURSE[where(item) + 1] || null;
+const titleOf = item => item.lesson ? `Lesson: ${item.lesson.title}` : `Level ${item.level + 1}: ${LEVELS[item.level].title}`;
+// What to do next: the first level not yet finished, or the unread lessons just before it.
+function nextItem(items = COURSE) {
+  let i = items.findIndex(x => x.level !== undefined && !finished.includes(x.level));
+  if (i < 0) return items === COURSE ? COURSE.at(-1) : null;
+  while (i > 0 && items[i - 1].lesson && !isDone(items[i - 1])) i--;
+  return items[i];
+}
+const openItem = item => item.lesson ? showLesson(item.lesson) : startLevel(item.level);
 
 // ---------- what is on screen ----------
 let game = null;               // the level being played, or null
@@ -42,10 +58,10 @@ const shown = () => game || demo;
 
 // ---------- pictures of molecules for cards and sheets ----------
 function picture(key) {
-  const m = Rules.MOLECULES[key] || { name: ELEMENTS[key], formula: key, atoms: [[key, 0, 0]], bonds: [] };
+  const m = Rules.MOLECULES[key] || { name: NAMES[key], formula: key, atoms: [[key, 0, 0]], bonds: [] };
   const K = 40, R = { H: 14, O: 18, N: 18, C: 19, He: 16, F: 16, Cl: 20, S: 20 };
   const at = m.atoms.map(([el, x, y]) => ({ el, x: x * K, y: y * K }));
-  const xs = at.map(a => a.x), ys = at.map(a => a.y), pad = 21;
+  const xs = at.map(a => a.x), ys = at.map(a => a.y), pad = 24;
   const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, h = Math.max(...ys) + pad - y0;
   const lines = m.bonds.flatMap(([a, b, n]) => {
     const A = at[a], B = at[b], d = Math.hypot(B.x - A.x, B.y - A.y), nx = -(B.y - A.y) / d, ny = (B.x - A.x) / d;
@@ -61,21 +77,7 @@ const subscript = formula => formula.replace(/\d/g, d => '₀₁₂₃₄₅₆�
 const side = list => Object.entries(list).map(([key, n]) => (n > 1 ? n + ' ' : '') + pretty(Rules.MOLECULES[key].formula)).join(' + ');
 const equation = r => `${side(r.from)} → ${side(r.to)}`;
 const sidePictures = list => Object.entries(list).map(([key, n]) => `${n > 1 ? `<b>${n}</b>` : ''}${picture(key)}`).join('<i>+</i>');
-// The top three rows of the periodic table, leaving out the middle block. The elements in the game are
-// in colour with their number of hands; the columns named in `families` are outlined.
-const TABLE = [['H', '', '', '', '', '', '', 'He'], ['Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne'], ['Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar']];
-function tableArt(families) {
-  const C = 54, cells = TABLE.flatMap((row, y) => row.map((el, x) => {
-    if (!el) return '';
-    const inGame = el in Rules.HANDS, [fill, , ink] = LOOK[el] || ['#ece8f2', '', '#9a93a8'];
-    return `<rect x="${x * C + 3}" y="${y * C + 3}" width="${C - 6}" height="${C - 6}" rx="8" fill="${fill}" stroke="${inGame ? INK : '#cfc8da'}" stroke-width="${inGame ? 2.5 : 1.5}"/>` +
-      `<text x="${x * C + C / 2}" y="${y * C + (inGame ? 27 : 33)}" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="900" font-size="18" fill="${ink}">${el}</text>` +
-      (inGame ? `<text x="${x * C + C / 2}" y="${y * C + 43}" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="700" font-size="9.5" fill="${ink}">${Rules.HANDS[el]} ${Rules.HANDS[el] === 1 ? 'hand' : 'hands'}</text>` : '');
-  }));
-  const rings = families.map(x => `<rect x="${x * C}" y="0" width="${C}" height="${C * 3}" rx="11" fill="none" stroke="#e5007d" stroke-width="3.5"/>`);
-  return `<svg viewBox="-4 -4 ${C * 8 + 8} ${C * 3 + 8}" role="img" aria-label="The first three rows of the periodic table">${cells.join('')}${rings.join('')}</svg>`;
-}
-const levelArt = L => L.art === 'table' ? tableArt(L.families || []) : L.reaction ? `<div class="reaction"><span>${sidePictures(L.reaction.from)}</span><span><i>→</i>${sidePictures(L.reaction.to)}</span></div>` : picture(L.show);
+const levelArt = L => L.art === 'table' ? LessonArt.table({ outline: L.families || [] }) : L.reaction ? `<div class="reaction"><span>${sidePictures(L.reaction.from)}</span><span><i>→</i>${sidePictures(L.reaction.to)}</span></div>` : picture(L.show);
 
 // ---------- arena drawing ----------
 let paper = null;
@@ -386,7 +388,7 @@ function drawEquation() {
 }
 
 // ---------- pointer ----------
-const where = ev => { const b = canvas.getBoundingClientRect(); return { x: (ev.clientX - b.left) / scale, y: (ev.clientY - b.top) / scale }; };
+const at = ev => { const b = canvas.getBoundingClientRect(); return { x: (ev.clientX - b.left) / scale, y: (ev.clientY - b.top) / scale }; };
 const send = c => handle(Rules.command(game, c));
 const live = () => game && open === null && game.phase === 'play';
 // What is under a point: an atom's body wins, then the arms of a bond, then an atom's edge.
@@ -434,7 +436,7 @@ let hover = null;              // where the mouse is, for Delete and for highlig
 canvas.addEventListener('contextmenu', ev => ev.preventDefault());
 canvas.addEventListener('pointerdown', ev => {
   if (!live() || press) return;
-  const q = where(ev), touch = ev.pointerType !== 'mouse';
+  const q = at(ev), touch = ev.pointerType !== 'mouse';
   if (ev.button === 2) { breakAt(targetAt(q, touch)); return; }
   if (ev.button) return;
   if (spark && spark.armed) { useSpark(q); return; }
@@ -454,11 +456,11 @@ canvas.addEventListener('pointerdown', ev => {
   send({ t: 'grab', id: hit.id, x: hit.x, y: hit.y });
 });
 canvas.addEventListener('pointermove', ev => {
-  if (ev.pointerType === 'mouse') { hover = where(ev); canvas.style.cursor = game && labToolAt(hover) ? 'pointer' : ''; }
+  if (ev.pointerType === 'mouse') { hover = at(ev); canvas.style.cursor = game && labToolAt(hover) ? 'pointer' : ''; }
   if (!press || ev.pointerId !== press.pointer || !game) return;
   if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 8) press.moved = true;
   if (press.bond) { if (press.moved) press = null; return; }      // sliding off a bond cancels it
-  if (press.moved) { const q = where(ev); send({ t: 'move', x: Math.max(0, Math.min(game.w, q.x + press.dx)), y: Math.max(0, Math.min(game.h, q.y + press.dy)) }); }
+  if (press.moved) { const q = at(ev); send({ t: 'move', x: Math.max(0, Math.min(game.w, q.x + press.dx)), y: Math.max(0, Math.min(game.h, q.y + press.dy)) }); }
 });
 canvas.addEventListener('pointerleave', () => { hover = null; });
 function lift(ev, cancelled) {
@@ -502,12 +504,12 @@ sparkBtn.addEventListener('pointerdown', ev => {
   if (!live() || ev.button) return;
   ev.preventDefault();
   try { sparkBtn.setPointerCapture(ev.pointerId); } catch {}
-  setSpark({ carried: false, armed: false, pointer: ev.pointerId, sx: ev.clientX, sy: ev.clientY, ...where(ev) });
+  setSpark({ carried: false, armed: false, pointer: ev.pointerId, sx: ev.clientX, sy: ev.clientY, ...at(ev) });
 });
 sparkBtn.addEventListener('pointermove', ev => {
   if (!spark || spark.pointer !== ev.pointerId) return;
   if (Math.hypot(ev.clientX - spark.sx, ev.clientY - spark.sy) > 8) spark.carried = true;
-  Object.assign(spark, where(ev));
+  Object.assign(spark, at(ev));
 });
 sparkBtn.addEventListener('pointerup', ev => {
   if (!spark || spark.pointer !== ev.pointerId) return;
@@ -521,21 +523,65 @@ sparkBtn.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key =
 function show(id) {
   if (press && game) { press = null; canvas.classList.remove('hold'); send({ t: 'drop', join: false }); }
   open = id; setSpark(null);
-  for (const q of ['title', 'intro', 'done']) $(q).hidden = q !== id;
+  stopArt();
+  for (const q of ['title', 'chapter', 'lesson', 'intro', 'done']) $(q).hidden = q !== id;
   document.body.classList.toggle('home', !game);
   Sound.music(id === null);
   if (id) { const b = $(id).querySelector('.main'); b && b.focus({ preventScroll: true }); }
 }
+const card = (art, small, name, done, can, data) =>
+  `<li><button ${data} class="${done ? 'done' : ''}" ${can ? '' : 'disabled'} aria-label="${small}: ${name}${done ? ', completed' : can ? '' : ', locked'}">${art}<small>${small}</small><span>${name}</span></button></li>`;
 function showTitle() {
-  $('levels').innerHTML = LEVELS.map((L, i) => {
-    const can = unlocked(i), done = finished.includes(i);
-    const heading = i === 0 || L.part !== LEVELS[i - 1].part ? `<li class="part">${L.part}</li>` : '';
-    return `${heading}<li><button data-level="${i}" class="${done ? 'done' : ''}" ${can ? '' : 'disabled'} aria-label="Level ${i + 1}: ${L.title}${done ? ', completed' : can ? '' : ', locked'}">${picture(L.show)}<small>Level ${i + 1}</small><span>${L.title}</span></button></li>`;
+  $('chapters').innerHTML = CHAPTERS.map((c, n) => {
+    const done = c.items.filter(isDone).length, first = c.items.find(x => x.level !== undefined);
+    return card(picture(LEVELS[first.level].show), `Chapter ${n + 1} · ${done} of ${c.items.length} done`, c.part, done === c.items.length, c.items.some(isOpen), `data-chapter="${n}"`);
   }).join('');
-  const playing = game && game.phase === 'play';
-  $('playBtn').textContent = playing ? `Back to level ${level + 1}` : finished.length ? `Play level ${nextLevel() + 1}` : 'Start learning';
+  const playing = game && game.phase === 'play', next = nextItem();
+  $('playBtn').textContent = playing ? `Back to level ${level + 1}` : finished.length || read.length ? `Continue: ${titleOf(next)}` : 'Start learning';
   show('title');
 }
+let chapter = 0;               // the chapter last opened
+function showChapter(n) {
+  chapter = n;
+  const c = CHAPTERS[n];
+  $('chapterNum').textContent = `Chapter ${n + 1} of ${CHAPTERS.length}`;
+  $('chapterTitle').textContent = c.part;
+  $('items').innerHTML = c.items.map(item => item.lesson
+    ? card(LessonArt.icon(item.lesson.icon), 'Lesson', item.lesson.title, isDone(item), isOpen(item), `data-lesson="${item.lesson.id}"`)
+    : card(picture(LEVELS[item.level].show), `Level ${item.level + 1}`, LEVELS[item.level].title, isDone(item), isOpen(item), `data-level="${item.level}"`)).join('');
+  const next = nextItem(c.items);
+  $('chapterPlay').hidden = !next || !isOpen(next);
+  if (next) $('chapterPlay').textContent = `Play: ${titleOf(next)}`;
+  show('chapter');
+}
+
+// ---------- a lesson: a few pages, each a picture and a sentence or two ----------
+let lesson = null, page = 0, stopArt = () => {};
+function showLesson(L, at = 0) {
+  lesson = L; page = at;
+  show('lesson');
+  const p = L.pages[page], last = page === L.pages.length - 1, next = after({ lesson: L });
+  $('lessonNum').textContent = `Lesson · ${L.title} · ${page + 1} of ${L.pages.length}`;
+  $('lessonTitle').textContent = p.title;
+  $('lessonText').textContent = p.text;
+  stopArt = LessonArt.show(p.art, $('lessonArt'));
+  $('lessonNext').textContent = !last ? 'Next' : next ? `Next: ${titleOf(next)}` : 'All chapters';
+  $('lessonBack').textContent = page ? 'Back' : 'Chapter';
+  $('lessonNext').focus({ preventScroll: true });
+}
+$('lessonNext').onclick = () => {
+  Sound.start();
+  if (page < lesson.pages.length - 1) { showLesson(lesson, page + 1); return; }
+  if (!read.includes(lesson.id)) { read.push(lesson.id); store.set('read', read); }
+  const next = after({ lesson });
+  if (next) openItem(next); else showTitle();
+};
+$('lessonBack').onclick = () => page ? showLesson(lesson, page - 1) : showChapter(chapterOf({ lesson }));
+addEventListener('keydown', ev => {
+  if (open !== 'lesson' || ev.target.matches('input')) return;
+  if (ev.key === 'ArrowRight') $('lessonNext').click();
+  if (ev.key === 'ArrowLeft' && page) $('lessonBack').click();
+});
 const finePointer = matchMedia('(pointer: fine)').matches;
 function controlsFor(L) {
   if (L.tube)
@@ -577,25 +623,33 @@ function showIntro() {
 function finishLevel() {
   doneAt = 0;
   if (!finished.includes(level)) { finished.push(level); store.set('finished', finished); }
-  const L = LEVELS[level], last = level === LEVELS.length - 1;
+  const L = LEVELS[level], last = !after({ level });
   $('doneTitle').textContent = L.title;
   $('doneArt').innerHTML = levelArt(L);
   const heat = game.tube ? ` In the tube, breaking the old bonds took in ${game.taken} kJ and making the new ones gave out ${game.given} kJ: ${game.given - game.taken} kJ more came out than went in.` : '';
   $('doneText').textContent = L.learned + heat + (last ? ' That is every level for now.' : '');
-  $('nextBtn').textContent = last ? 'All levels' : `Next: ${LEVELS[level + 1].title}`;
+  const next = after({ level });
+  $('nextBtn').textContent = next ? `Next: ${titleOf(next)}` : 'All chapters';
   tip('', 0);
   Sound.play('done');
   show('done');
 }
 
-$('levels').addEventListener('click', ev => { const b = ev.target.closest('button[data-level]'); if (b && !b.disabled) { Sound.start(); startLevel(+b.dataset.level); } });
-$('playBtn').onclick = () => { Sound.start(); if (game && game.phase === 'play') show(started ? null : 'intro'); else startLevel(nextLevel()); };
+$('chapters').addEventListener('click', ev => { const b = ev.target.closest('button[data-chapter]'); if (b && !b.disabled) { Sound.start(); showChapter(+b.dataset.chapter); } });
+$('items').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b || b.disabled) return;
+  Sound.start();
+  if (b.dataset.lesson) showLesson(LESSONS.find(x => x.id === b.dataset.lesson)); else startLevel(+b.dataset.level);
+});
+$('playBtn').onclick = () => { Sound.start(); if (game && game.phase === 'play') show(started ? null : 'intro'); else openItem(nextItem()); };
+$('chapterPlay').onclick = () => { Sound.start(); const next = nextItem(CHAPTERS[chapter].items); if (next) openItem(next); };
+$('chaptersBtn').onclick = showTitle;
 $('startBtn').onclick = () => { Sound.start(); show(null); if (!started) tip(LEVELS[level].tip, 12); started = true; };
 $('ideaBtn').onclick = showIntro;
 $('restartBtn').onclick = () => { if (game && game.phase === 'play') startLevel(level, true); };
-$('levelsBtn').onclick = showTitle;
-$('nextBtn').onclick = () => level === LEVELS.length - 1 ? showTitle() : startLevel(level + 1);
-$('allBtn').onclick = showTitle;
+$('levelsBtn').onclick = () => showChapter(chapterOf({ level }));
+$('nextBtn').onclick = () => { const next = after({ level }); if (next) openItem(next); else showTitle(); };
+$('allBtn').onclick = () => showChapter(chapterOf({ level }));
 function soundLabel() { $('soundBtn').textContent = Sound.on ? 'Sound on' : 'Sound off'; $('soundBtn').setAttribute('aria-pressed', Sound.on); }
 $('soundBtn').onclick = () => { Sound.on = !Sound.on; store.set('sound', Sound.on); soundLabel(); };
 addEventListener('keydown', ev => { if (ev.key === 'm' && !ev.metaKey && !ev.ctrlKey) $('soundBtn').click(); });

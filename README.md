@@ -6,6 +6,21 @@ the book *Everyday Chemistry*.
 
 Open `index.html` in a browser. There is no build step and nothing to install.
 
+## Chapters and lessons
+
+The home screen shows four chapters. Each chapter holds its levels and short picture lessons
+from chapters 1–4 of the book. A lesson is 3–4 pages, each a picture and a sentence or two, and
+sits just before the level it prepares for:
+
+| Lesson | Comes before | Pictures |
+|---|---|---|
+| Everything is atoms | level 1 | zoom into chocolate, the elements and your body, a full stop of atoms, a hot–cold slider |
+| Inside the atom | level 3 | the three particles, an atom you build one proton at a time, a stadium and a pea, clouds not planets |
+| Electron shells | level 4 | a slider filling seats 2, 8, 8, full noble gas shells, empty seats as hands |
+| The periodic table | level 14 | rows and families, an element you tap, three families |
+
+Lessons are in `lessons.js`, their pictures in `lessonart.js`.
+
 ## Levels
 
 **Atoms and bonds**
@@ -82,11 +97,14 @@ in `game.js`. A level turns them on with `tools`, `tube: true`, `reaction.keepsG
 
 ## Files
 
-- `levels.js`: the lessons. Each level's part, idea, task, first hint, what was learned, and either a goal with the atoms in play or a reaction. Add a level here.
+- `levels.js`: the levels. Each level's part, idea, task, first hint, what was learned, and either a goal with the atoms in play or a reaction. Add a level here.
+- `lessons.js`: the picture lessons, and which level each comes before.
+- `lessonart.js`: the lesson pictures, drawn as SVG, some with a slider or buttons.
+- `elements.js`: the first 18 elements (symbol, name, neutrons) and the colours atoms are drawn in.
 - `molecules.js`: every molecule the game can recognise, with its picture layout and one true fact.
 - `rules.js`: the game mechanics for one level. It is a plain state object changed only by `Rules.step` and `Rules.command`, with no drawing or input.
-- `game.js`: drawing, pointer input and the level sheets (idea, build, level complete).
+- `game.js`: drawing, pointer input, the chapters and course order, and the sheets (home, chapter, lesson, idea, level complete).
 - `sound.js`: synthesised sound effects and music, with no audio files.
 - `style.css`: layout and look.
 
-Progress (which levels are finished) is kept in the browser's `localStorage`.
+Progress (finished levels and read lessons) is kept in the browser's `localStorage`.
