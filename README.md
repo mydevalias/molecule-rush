@@ -29,7 +29,7 @@ Open `index.html` in a browser. There is no build step and nothing to install.
 | 10 | Molecules of life | urea, acetic acid |
 
 **Reactions.** These levels start with whole molecules and a fixed set of atoms. Use the spark
-to break them apart, then rebuild the same atoms.
+to break them apart, then rebuild the same atoms. From level 12 the reactions happen in a test tube.
 
 | # | Idea | Reaction |
 |---|---|---|
@@ -49,11 +49,23 @@ to break them apart, then rebuild the same atoms.
 
 Some levels give the player a tool. Each one stands for a real idea from the book.
 
-- **Spark** (levels 11–13): drag it onto a bond, or tap it and then the bond, to break that bond.
-  It stands for activation energy: breaking a bond always takes energy in. In these levels it is
-  the only way to break bonds.
+- **Spark** (level 11): drag it onto a bond, or tap it and then the bond, to break that bond.
+  It stands for activation energy: breaking a bond always takes energy in. In that level it is
+  the only way to break bonds, and the player rebuilds the atoms by hand.
+- **Test tube** (levels 12–13): drag whole molecules in, and out again. With enough energy the
+  atoms inside rearrange by themselves into the products.
+- **Spark and flame by the tube**: the spark above the tube is a quick kick of energy, the flame
+  below it is steady heat while it is on. A reaction marked `keepsGoing` (burning) needs only the
+  kick, because each round's heat breaks the next molecules. Any other reaction runs only while
+  the flame is on, so ammonia ignores the spark.
+- **Energy bar**: it drops while bonds break and rises while new ones form, using average bond
+  energies in kJ per mole (`BOND_ENERGY` in `rules.js`). Burning methane ends 802 kJ up, the
+  measured heat of combustion.
 
-Tools are listed in `TOOLS` in `game.js`, and a level turns one on with `tools: ['spark']` in `levels.js`.
+Whatever is left over in the tube has to be dragged out before the level ends, so putting in the
+exact amounts is part of the puzzle (level 13 has spare molecules). Tools are listed in `TOOLS`
+in `game.js`. A level turns them on with `tools`, `tube: true`, `reaction.keepsGoing` and
+`start` (the molecules in the arena, if they differ from the equation) in `levels.js`.
 
 ## Files
 

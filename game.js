@@ -9,7 +9,9 @@ const LOOK = {                 // body colour, shaded side, letter colour
 const ELEMENTS = { H: 'Hydrogen', O: 'Oxygen', N: 'Nitrogen', C: 'Carbon', He: 'Helium' };
 // Tools the player can use in some levels. The text is shown on the level's idea sheet.
 const TOOLS = {
-  spark: { name: 'The spark', text: 'A spark gives a bond the energy to break. Breaking a bond always takes energy. The push a reaction needs to get started is called its activation energy.' },
+  spark: { name: 'The spark', text: 'A spark is a quick kick of energy. Breaking a bond always takes energy. The push a reaction needs to get started is called its activation energy.' },
+  tube: { name: 'The test tube', text: 'Drag whole molecules into the tube, and out again if you change your mind. Inside, the atoms rearrange by themselves once there is enough energy.' },
+  flame: { name: 'The flame', text: 'A flame gives steady heat for as long as it is on. Some reactions keep themselves going once started. Others run only while they are kept hot.' },
 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -69,6 +71,10 @@ function fit() {
   canvas.width = box.width * dpr; canvas.height = box.height * dpr;
   scale = Math.sqrt(box.width * box.height / 480000);      // the same amount of room on every screen
   for (const s of [game, demo]) if (s) Rules.resize(s, box.width / scale, box.height / scale);
+  // on a wide screen, keep tips in the open space left of the test tube
+  const side = game && game.tube && game.h <= game.w * 1.2;
+  $('stage').classList.toggle('lab', !!side);
+  if (side) $('stage').style.setProperty('--lab', (game.w - Rules.tubeRect(game).x + 60) * scale + 'px');
   paper = document.createElement('canvas'); paper.width = canvas.width; paper.height = canvas.height;
   const p = paper.getContext('2d'); p.scale(dpr * scale, dpr * scale);
   const W = box.width / scale, H = box.height / scale;
@@ -162,6 +168,7 @@ function draw(now) {
   const hold = game ? game.hold : null, mine = hold !== null ? Rules.groupOf(s, hold) : new Set();
   ctx.fillStyle = 'rgb(160 90 0/.28)';
   for (const a of s.atoms) { const r = Rules.RADIUS[a.el], up = mine.has(a.id) ? 16 : 6; ctx.beginPath(); ctx.ellipse(a.x + up * .6, a.y + up + 2, r + 2, r + 1, 0, 0, 7); ctx.fill(); }
+  if (s.tube) drawLab(s, now, false);
   const part = inGroup => drawGroup(s.atoms.filter(a => mine.has(a.id) === inGroup), s.bonds.filter(b => mine.has(b.a) === inGroup), now, hold);
   part(false);
   const pair = hold !== null && Rules.findPartner(s);
@@ -170,6 +177,7 @@ function draw(now) {
     ctx.beginPath(); ctx.arc(b.x, b.y, Rules.RADIUS[b.el] + 12, 0, 7); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(pair.a.x, pair.a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
   }
+  if (s.tube) drawLab(s, now, true);
   part(true);
   if (game) for (const b of s.bonds) if (Rules.canTighten(s, b)) {      // a plus where another hand is needed
     const A = Rules.atomById(s, b.a), B = Rules.atomById(s, b.b), x = (A.x + B.x) / 2, y = (A.y + B.y) / 2;
@@ -194,6 +202,57 @@ function draw(now) {
     if (t && t.bond) markBond(t.bond, '#fff', .8);
   }
   drawEffects(now);
+}
+// The test tube with the spark above it, the flame below it and the energy bar beside it.
+// Drawn twice: the back (glass, glow, tools) before the atoms, the outline of the glass after them.
+let energyShown = 0;
+const labTools = s => { const T = Rules.tubeRect(s), cx = T.x + T.w / 2; return { T, spark: { x: cx, y: T.y - 54 }, flame: { x: cx, y: T.y + T.h + 60 } }; };
+function drawLab(s, now, front) {
+  const { T, spark: sp, flame: fl } = labTools(s), R = 40;
+  const glass = () => { ctx.beginPath(); ctx.roundRect(T.x, T.y, T.w, T.h, [0, 0, R, R]); };
+  if (front) {
+    glass(); ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.lineCap = 'round'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(T.x - 10, T.y); ctx.lineTo(T.x + T.w + 10, T.y); ctx.stroke();
+    ctx.strokeStyle = 'rgb(255 255 255/.7)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(T.x + 16, T.y + 22); ctx.lineTo(T.x + 16, T.y + T.h - R - 10); ctx.stroke();
+    return;
+  }
+  const flicker = calm ? 1 : .85 + Math.sin(now / 70) * .08 + Math.sin(now / 37) * .07;
+  glass(); ctx.fillStyle = 'rgb(255 255 255/.45)'; ctx.fill();
+  const hot = s.round || s.burning ? 1 : s.flame ? .55 : 0;
+  if (hot) {                                 // the tube glows while it is hot
+    ctx.save(); glass(); ctx.clip();
+    const g = ctx.createLinearGradient(0, T.y + T.h, 0, T.y);
+    g.addColorStop(0, `rgb(255 110 20/${.55 * hot * flicker})`); g.addColorStop(1, 'rgb(255 180 40/0)');
+    ctx.fillStyle = g; ctx.fillRect(T.x, T.y, T.w, T.h); ctx.restore();
+  }
+  // the spark button
+  ctx.beginPath(); ctx.arc(sp.x, sp.y, 34, 0, 7); ctx.fillStyle = '#fff5d6'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  drawSpark(sp.x, sp.y, calm ? 0 : now / 3);
+  label('Spark', sp.x - 46, sp.y, 'right');
+  // the burner, and its flame when it is on
+  ctx.fillStyle = INK;
+  ctx.beginPath(); ctx.roundRect(fl.x - 13, fl.y - 8, 26, 34, 4); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(fl.x - 38, fl.y + 24, 76, 12, 6); ctx.fill();
+  if (s.flame) {
+    const tall = 42 * flicker;
+    const tongue = (w, h, color) => { ctx.beginPath(); ctx.moveTo(fl.x - w, fl.y - 10); ctx.quadraticCurveTo(fl.x - w, fl.y - 10 - h * .6, fl.x, fl.y - 10 - h); ctx.quadraticCurveTo(fl.x + w, fl.y - 10 - h * .6, fl.x + w, fl.y - 10); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); };
+    tongue(17, tall, '#ff8a1f'); tongue(10, tall * .62, '#3d7dff');
+  } else { ctx.beginPath(); ctx.arc(fl.x, fl.y - 14, 5, 0, 7); ctx.fillStyle = '#8a8296'; ctx.fill(); }
+  label(s.flame ? 'Flame on' : 'Flame off', fl.x - 48, fl.y + 6, 'right');
+  // the energy bar: down while bonds break, up while new ones form
+  const r = s.reaction, full = Math.max(Rules.sideEnergy(r.from), Rules.sideEnergy(r.to)) * 1.05;
+  energyShown += (s.energy - energyShown) * (calm ? 1 : .08);
+  const bx = T.x - 34, mid = T.y + T.h / 2, half = T.h / 2, v = Math.max(-1, Math.min(1, energyShown / full)) * half;
+  ctx.fillStyle = 'rgb(255 255 255/.55)'; ctx.beginPath(); ctx.roundRect(bx, T.y, 18, T.h, 9); ctx.fill();
+  ctx.fillStyle = v < 0 ? '#e5007d' : '#ff7a00'; ctx.fillRect(bx, Math.min(mid, mid - v), 18, Math.abs(v));
+  ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.beginPath(); ctx.roundRect(bx, T.y, 18, T.h, 9); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx - 5, mid); ctx.lineTo(bx + 23, mid); ctx.stroke();
+  const e = Math.round(energyShown);
+  label((e > 0 ? '+' : e < 0 ? '−' : '') + Math.abs(e) + ' kJ', bx + 9, T.y - 16, 'center');
+  label('energy', bx + 9, T.y + T.h + 16, 'center');
+}
+function label(text, x, y, align = 'left') {
+  ctx.font = '800 17px Rubik, sans-serif'; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(text, x, y);
 }
 const middle = bond => { const A = Rules.atomById(game, bond.a), B = Rules.atomById(game, bond.b); return A && B ? { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 } : null; };
 function markBond(bond, color, alpha, r = 18) {
@@ -229,11 +288,12 @@ function drawEffects(now) {
 }
 
 // ---------- reacting to what happened in the rules ----------
+const plainSide = list => Object.entries(list).map(([k, n]) => (n > 1 ? n + ' ' : '') + subscript(Rules.MOLECULES[k].formula)).join(' + ');
 function tip(text, seconds = 5) { $('tip').textContent = text; tipUntil = performance.now() + seconds * 1000; }
 function add(kind, e, more) { effects.push({ kind, x: e.x, y: e.y, at: performance.now(), length: 500, size: 50, color: '#fff', ...more }); }
 
 function handle(events) {
-  if (events.some(e => ['join', 'tighten', 'loosen', 'letgo', 'spark'].includes(e.t))) drawEquation();
+  if (events.some(e => ['join', 'tighten', 'loosen', 'letgo', 'spark', 'break', 'form', 'in', 'out'].includes(e.t))) drawEquation();
   for (const e of events) {
     if (e.t === 'grab') Sound.play('grab');
     if (e.t === 'join') { Sound.play('join'); add('ring', e); afterJoin(e.bond); }
@@ -247,6 +307,19 @@ function handle(events) {
       tip(`The spark broke the ${e.els[0]}${['', '–', '=', '≡'][e.n]}${e.els[1]} bond.` + (e.n > 1 ? ` That was ${e.n === 2 ? 'a double' : 'a triple'} bond: every pair of hands let go at once.` : ''));
     }
     if (e.t === 'made') made(e);
+    if (e.t === 'in') Sound.play('join');
+    if (e.t === 'kick') { const p = labTools(game).spark; Sound.play('spark'); add('bits', p, { color: '#e5007d', size: 70 }); add('ring', p, { color: '#e5007d', size: 80 }); }
+    if (e.t === 'flame') Sound.play(e.on ? 'flame' : 'letgo');
+    if (e.t === 'lit') tip(e.by === 'spark' ? 'It caught! Each reaction gives out heat that breaks the next molecules, so one spark is enough.'
+      : 'The flame lit it. Burning gives out enough heat to keep itself going: you could turn the flame off now.', 7);
+    if (e.t === 'fizzle') { Sound.play('miss'); tip(LEVELS[level].fizzle || 'Nothing happens: a quick kick is not enough for this reaction. It needs steady heat.', 8); }
+    if (e.t === 'notready') { Sound.play('miss'); tip(Object.keys(e.has).length ? `Not ready: the equation needs ${plainSide(LEVELS[level].reaction.from)}. The tube has ${plainSide(e.has)}.` : 'The tube is empty. Drag molecules into it first.', 7); }
+    if (e.t === 'break') { Sound.play('spark'); add('bits', e, { color: '#e5007d', size: 120, length: 700 }); add('text', e, { text: `−${e.energy} kJ`, size: 30, color: '#e5007d', length: 1100 }); }
+    if (e.t === 'form') { Sound.play('tighten', 2); add('ring', e, { color: '#ff7a00', size: 140, length: 600 }); add('text', { x: e.x, y: e.y - 40 }, { text: `+${e.energy} kJ`, size: 30, color: '#d35400', length: 1100 }); }
+    if (e.t === 'stopped' && Object.keys(e.left).length) {
+      const n = Object.values(e.left).reduce((t, v) => t + v, 0);
+      tip(`The reaction has stopped. ${plainSide(e.left)} ${n > 1 ? 'were' : 'was'} left over, with nothing to react with. Drag ${n > 1 ? 'them' : 'it'} out of the tube.`, 12);
+    }
     if (e.t === 'done') doneAt = performance.now() + (calm ? 400 : 1100);
   }
 }
@@ -320,13 +393,21 @@ function bondAt(q, reach) {
 function targetAt(q, touch) {
   const body = atomAt(q, -6);
   if (body) return { atom: body };
-  const bond = bondAt(q, touch ? 24 : 16);
+  const bond = !game.tube && bondAt(q, touch ? 24 : 16);
   if (bond) return { bond };
   const edge = atomAt(q, touch ? 16 : 6);
   return edge ? { atom: edge } : null;
 }
 const sparkLevel = () => game.tools.includes('spark');
-const sparkOnly = () => tip('In this level, bonds break only with the spark.');
+const sparkOnly = () => tip(game.tube ? 'Here the bonds break inside the tube. Drag molecules in, then add energy.' : 'In this level, bonds break only with the spark.');
+// The spark and the flame beside the tube.
+function labToolAt(q) {
+  if (!game.tube) return null;
+  const { spark: sp, flame: fl } = labTools(game);
+  if (Math.hypot(q.x - sp.x, q.y - sp.y) < 44) return 'spark';
+  if (Math.hypot(q.x - fl.x, q.y - fl.y - 5) < 52) return 'flame';
+  return null;
+}
 // Take one hand off a bond, or pull an atom free: the same for press and hold, right-click and Delete.
 function breakAt(t) {
   if (!t) return;
@@ -342,6 +423,8 @@ canvas.addEventListener('pointerdown', ev => {
   if (ev.button === 2) { breakAt(targetAt(q, touch)); return; }
   if (ev.button) return;
   if (spark && spark.armed) { useSpark(q); return; }
+  const tool = labToolAt(q);
+  if (tool) { send({ t: tool }); return; }
   const t = targetAt(q, touch);
   if (!t) return;
   try { canvas.setPointerCapture(ev.pointerId); } catch {}
@@ -356,7 +439,7 @@ canvas.addEventListener('pointerdown', ev => {
   send({ t: 'grab', id: hit.id, x: hit.x, y: hit.y });
 });
 canvas.addEventListener('pointermove', ev => {
-  if (ev.pointerType === 'mouse') hover = where(ev);
+  if (ev.pointerType === 'mouse') { hover = where(ev); canvas.style.cursor = game && labToolAt(hover) ? 'pointer' : ''; }
   if (!press || ev.pointerId !== press.pointer || !game) return;
   if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 8) press.moved = true;
   if (press.bond) { if (press.moved) press = null; return; }      // sliding off a bond cancels it
@@ -386,6 +469,7 @@ function checkLongPress(now) {                      // press and hold: take a ha
 }
 addEventListener('keydown', ev => {
   if ((ev.key === 'Delete' || ev.key === 'Backspace') && live() && hover && !press) { ev.preventDefault(); breakAt(targetAt(hover, false)); }
+  if (live() && game.tube && !ev.metaKey && !ev.ctrlKey && (ev.key === 's' || ev.key === 'f')) send({ t: ev.key === 's' ? 'spark' : 'flame' });
 });
 
 // ---------- the spark tool ----------
@@ -439,6 +523,8 @@ function showTitle() {
 }
 const finePointer = matchMedia('(pointer: fine)').matches;
 function controlsFor(L) {
+  if (L.tube)
+    return 'Drag molecules into the test tube, and out again to change your mind. Tap the spark above the tube or the flame below it to add energy.' + (finePointer ? ' Keys: S for the spark, F for the flame.' : '');
   if (L.tools?.includes('spark'))
     return 'Drag an atom onto another to join them.' + (L.multi ? ' Tap the joined hands to add a hand.' : '') + ' Drag the spark onto a bond, or tap the spark and then the bond, to break it.';
   return 'Drag an atom onto another to join them.' + (L.multi ? ' Tap the joined hands to add a hand.' : '') +
@@ -451,7 +537,8 @@ function startLevel(i, again = false) {
   if (!again) start = { seed: Date.now() | 0, w: s.w, h: s.h };   // a restart reuses these, so the level starts exactly as before
   game = Rules.create(L, start);
   arms.clear(); effects = []; tip('', 0);
-  $('tools').hidden = !L.tools?.includes('spark');
+  $('tools').hidden = !L.tools?.includes('spark') || !!L.tube;
+  energyShown = 0;
   $('levelNum').textContent = `Level ${i + 1} of ${LEVELS.length}`;
   $('levelTitle').textContent = L.title;
   drawGoals(null);
@@ -478,7 +565,8 @@ function finishLevel() {
   const L = LEVELS[level], last = level === LEVELS.length - 1;
   $('doneTitle').textContent = L.title;
   $('doneArt').innerHTML = levelArt(L);
-  $('doneText').textContent = L.learned + (last ? ' That is every level for now.' : '');
+  const heat = game.tube ? ` In the tube, breaking the old bonds took in ${game.taken} kJ and making the new ones gave out ${game.given} kJ: ${game.given - game.taken} kJ more came out than went in.` : '';
+  $('doneText').textContent = L.learned + heat + (last ? ' That is every level for now.' : '');
   $('nextBtn').textContent = last ? 'All levels' : `Next: ${LEVELS[level + 1].title}`;
   tip('', 0);
   Sound.play('done');
@@ -504,7 +592,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   owed = Math.min(owed + (now - last) / 1000, .1); last = now;
   checkLongPress(now);
-  while (owed >= Rules.TICK) { owed -= Rules.TICK; const s = shown(); if (s) Rules.step(s); }
+  while (owed >= Rules.TICK) { owed -= Rules.TICK; const s = shown(); if (s) { const ev = Rules.step(s); if (s === game && ev.length) handle(ev); } }
   if (doneAt && now > doneAt) finishLevel();
   draw(now);
   if (now > tipUntil && $('tip').textContent) $('tip').textContent = '';
