@@ -1,19 +1,12 @@
 // Molecule Rush: drawing, input and menus. It reads the state from rules.js and changes it only through Rules.command.
 {
-const ME = 'me';
 const $ = id => document.getElementById(id);
 const INK = '#1d1926';
 const LOOK = {                 // body colour, shaded side, letter colour
   H: ['#ffffff', '#d9dbe8', INK], O: ['#e3262e', '#b3141f', '#fff'], N: ['#2464d8', '#1747a3', '#fff'],
   C: ['#46404f', '#2c2733', '#fff'], He: ['#7fe0dc', '#4fbdb9', INK],
 };
-const NEW_IN_ROUND = [
-  null,
-  { key: 'CO2', text: 'Oxygen and carbon can now hold two hands. Join them, then tap one of the joined atoms to add the second hand.' },
-  { key: 'N2', text: 'Nitrogen holds three hands. Tap twice. Pink sparks now fly through and break molecules you have not finished, so tap a spark to pop it.' },
-  { key: 'CH4O', text: 'Carbon atoms hold each other in chains. Join the big atoms first, then add the hydrogens.' },
-  { key: 'C2H4O2', text: 'Everything at once, with the biggest molecules and the biggest points.' },
-];
+const ELEMENTS = { H: 'Hydrogen', O: 'Oxygen', N: 'Nitrogen', C: 'Carbon', He: 'Helium' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- things remembered in this browser ----------
@@ -21,23 +14,28 @@ const store = {
   get(key, fallback) { try { return JSON.parse(localStorage.getItem('molecule-rush-' + key)) ?? fallback; } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem('molecule-rush-' + key, JSON.stringify(value)); } catch {} },
 };
-let found = store.get('found', {}), best = store.get('best', {});
+let finished = store.get('finished', []);     // numbers of the levels already completed
 Sound.on = store.get('sound', true);
+const unlocked = i => i === 0 || finished.includes(i - 1) || finished.includes(i);
+const nextLevel = () => { const i = LEVELS.findIndex((_, i) => !finished.includes(i)); return i < 0 ? LEVELS.length - 1 : i; };
 
 // ---------- what is on screen ----------
-let game = null;               // the match being played, or null
+let game = null;               // the level being played, or null
+let level = 0;                 // its number in LEVELS
 let demo = null;               // atoms drifting behind the title
-let paused = true, scale = 1, left = 0, lastSave = 0, tipUntil = 0, lastSecond = 0;
+let open = 'title';            // the sheet on top, or null while building
+let started = false;           // the player has closed this level's idea sheet at least once
+let scale = 1, dpr = 1, tipUntil = 0, doneAt = 0;
 let press = null;              // { id, x, y, at, moved }
-let effects = [];              // short-lived things: pops, flying molecules, points
+let effects = [];              // short-lived things: rings, flying molecules, words
 const arms = new Map();        // smoothed arm angles per atom, view only
 const canvas = $('arena'), ctx = canvas.getContext('2d');
 const shown = () => game || demo;
-const me = () => game.players[ME];
 
-// ---------- pictures of molecules for cards and the book ----------
+// ---------- pictures of molecules for cards and sheets ----------
 function picture(key) {
-  const m = Rules.MOLECULES[key], K = 40, R = { H: 14, O: 18, N: 18, C: 19 };
+  const m = Rules.MOLECULES[key] || { name: ELEMENTS[key], formula: key, atoms: [[key, 0, 0]], bonds: [] };
+  const K = 40, R = { H: 14, O: 18, N: 18, C: 19, He: 16 };
   const at = m.atoms.map(([el, x, y]) => ({ el, x: x * K, y: y * K }));
   const xs = at.map(a => a.x), ys = at.map(a => a.y), pad = 21;
   const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, h = Math.max(...ys) + pad - y0;
@@ -50,16 +48,16 @@ function picture(key) {
 }
 const offsets = (n, gap) => n === 1 ? [0] : n === 2 ? [-gap / 2, gap / 2] : [-gap, 0, gap];
 const pretty = formula => formula.replace(/\d+/g, n => `<sub>${n}</sub>`);
-const star = full => `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l6 13 14 2-10 10 3 14-13-7-13 7 3-14L4 19l14-2z" fill="${full ? '#ffc51f' : '#e5e1ec'}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/></svg>`;
+const subscript = formula => formula.replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);   // for plain text such as tips
 
 // ---------- arena drawing ----------
 let paper = null;
 function fit() {
-  const box = $('stage').getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const box = $('stage').getBoundingClientRect();
   if (box.width < 10 || box.height < 10) return;
+  dpr = Math.min(devicePixelRatio || 1, 2);
   canvas.width = box.width * dpr; canvas.height = box.height * dpr;
   scale = Math.sqrt(box.width * box.height / 480000);      // the same amount of room on every screen
-  left = dpr;
   for (const s of [game, demo]) if (s) Rules.resize(s, box.width / scale, box.height / scale);
   paper = document.createElement('canvas'); paper.width = canvas.width; paper.height = canvas.height;
   const p = paper.getContext('2d'); p.scale(dpr * scale, dpr * scale);
@@ -106,10 +104,10 @@ function drawBond(A, B, n) {
 function drawAtom(a, free, taken, now, held) {
   const r = Rules.RADIUS[a.el], [body, shade, letter] = LOOK[a.el];
   const wave = calm ? 0 : Math.sin(now / 260 + a.id) * .12;
-  let now_ = arms.get(a.id); const goal = freeAngles(taken, free, a.id);
-  if (!now_ || now_.length !== goal.length) now_ = goal; else now_ = now_.map((v, i) => v + Math.atan2(Math.sin(goal[i] - v), Math.cos(goal[i] - v)) * .15);
-  arms.set(a.id, now_);
-  for (const g of now_) {
+  let angles = arms.get(a.id); const goal = freeAngles(taken, free, a.id);
+  if (!angles || angles.length !== goal.length) angles = goal; else angles = angles.map((v, i) => v + Math.atan2(Math.sin(goal[i] - v), Math.cos(goal[i] - v)) * .15);
+  arms.set(a.id, angles);
+  for (const g of angles) {
     const t = g + wave, x = a.x + Math.cos(t) * (r + 11), y = a.y + Math.sin(t) * (r + 11);
     arm(a.x, a.y, x, y); mitten(x, y, 7.5, body);
   }
@@ -141,36 +139,35 @@ function drawGroup(atoms, bonds, now, heldId) {
   }
   for (const a of atoms) { const u = use.get(a.id); drawAtom(a, Rules.HANDS[a.el] - u.n, u.taken, now, a.id === heldId); }
 }
-function drawSpark(k, now) {
-  const spin = calm ? 0 : now / 120;
-  ctx.beginPath();
-  for (let i = 0; i < 14; i++) { const r = i % 2 ? 9 : 21; ctx.lineTo(k.x + Math.cos(spin + i * .449) * r, k.y + Math.sin(spin + i * .449) * r); }
-  ctx.closePath(); ctx.fillStyle = '#e5007d'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(k.x, k.y, 6, 0, 7); ctx.fill();
+// True when a molecule still to be built has a stronger bond between these two elements than this one.
+function wantsMore(s, A, B, n) {
+  const pair = [A.el, B.el].sort().join();
+  return Object.entries(s.goal).some(([key, count]) => (s.made[key] || 0) < count &&
+    Rules.MOLECULES[key].bonds.some(([i, j, m]) => m > n && [i, j].map(q => Rules.MOLECULES[key].atoms[q][0]).sort().join() === pair));
 }
 function draw(now) {
   const s = shown(); if (!s || !paper) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(paper, 0, 0);
-  const k = left * scale; ctx.setTransform(k, 0, 0, k, 0, 0);
-  const hold = game && me().hold, mine = hold ? Rules.groupOf(s, hold) : new Set();
+  const k = dpr * scale; ctx.setTransform(k, 0, 0, k, 0, 0);
+  const hold = game ? game.hold : null, mine = hold !== null ? Rules.groupOf(s, hold) : new Set();
   ctx.fillStyle = 'rgb(160 90 0/.28)';
   for (const a of s.atoms) { const r = Rules.RADIUS[a.el], up = mine.has(a.id) ? 16 : 6; ctx.beginPath(); ctx.ellipse(a.x + up * .6, a.y + up + 2, r + 2, r + 1, 0, 0, 7); ctx.fill(); }
   const part = inGroup => drawGroup(s.atoms.filter(a => mine.has(a.id) === inGroup), s.bonds.filter(b => mine.has(b.a) === inGroup), now, hold);
   part(false);
-  const pair = hold && Rules.findPartner(s, ME);
-  if (pair) {
+  const pair = hold !== null && Rules.findPartner(s);
+  if (pair) {                    // show who would join if you let go now
     const b = pair.b; ctx.setLineDash([9, 8]); ctx.lineWidth = 5; ctx.strokeStyle = '#fff';
     ctx.beginPath(); ctx.arc(b.x, b.y, Rules.RADIUS[b.el] + 12, 0, 7); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(pair.a.x, pair.a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
   }
   part(true);
-  for (const q of s.sparks) drawSpark(q, now);
-  if (game) for (const b of s.bonds) if (Rules.canTighten(s, b)) {      // both still have a free hand: show a plus
+  if (game) for (const b of s.bonds) if (Rules.canTighten(s, b)) {      // a plus where another hand is needed
     const A = Rules.atomById(s, b.a), B = Rules.atomById(s, b.b), x = (A.x + B.x) / 2, y = (A.y + B.y) / 2;
-    const want = s.round > 0 && s.orders.some(o => Rules.MOLECULES[o.key].bonds.some(([i, j, n]) => n > b.n && [i, j].map(q => Rules.MOLECULES[o.key].atoms[q][0]).sort().join() === [A.el, B.el].sort().join()));
-    if (want) { const g = calm ? 11 : 11 + Math.sin(now / 150); mitten(x, y, g, '#fff'); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke(); }
+    if (!wantsMore(s, A, B, b.n)) continue;
+    mitten(x, y, calm ? 11 : 11 + Math.sin(now / 150), '#fff');
+    ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
   }
-  if (press && hold && !press.moved && s.bonds.some(b => b.a === hold || b.b === hold)) {    // ring that fills up before letting go
+  if (press && hold !== null && !press.moved && s.bonds.some(b => b.a === hold || b.b === hold)) {    // ring that fills up before letting go
     const a = Rules.atomById(s, hold), f = (now - press.at - 180) / 420;
     if (a && f > 0) { ctx.lineWidth = 7; ctx.strokeStyle = '#e5007d'; ctx.beginPath(); ctx.arc(a.x, a.y, Rules.RADIUS[a.el] + 14, -1.57, -1.57 + Math.min(1, f) * 6.283); ctx.stroke(); }
   }
@@ -186,10 +183,10 @@ function drawEffects(now) {
       ctx.globalAlpha = Math.min(1, (1 - f) * 3); ctx.font = `900 ${e.size}px Rubik, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       const y = e.y - (calm ? 0 : f * 46); ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.strokeText(e.text, e.x, y); ctx.fillStyle = e.color; ctx.fillText(e.text, e.x, y);
     }
-    if (e.kind === 'fly') {       // a finished molecule hops, then flies to its order card
+    if (e.kind === 'fly') {       // a finished molecule hops, then flies to its goal card or fades away
       const g = Math.max(0, (f - .3) / .7) ** 2, size = (1 + Math.sin(Math.min(f / .3, 1) * Math.PI) * .2) * (1 - g * .75);
       ctx.save(); ctx.translate(e.x + (e.tx - e.x) * g, e.y + (e.ty - e.y) * g); ctx.scale(size, size); ctx.translate(-e.x, -e.y);
-      if (!e.order) ctx.globalAlpha = 1 - g;
+      if (!e.counted) ctx.globalAlpha = 1 - g;
       drawGroup(e.atoms, e.bonds, now, null); ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -197,92 +194,59 @@ function drawEffects(now) {
 }
 
 // ---------- reacting to what happened in the rules ----------
-function tip(text, seconds = 4) { $('tip').textContent = text; tipUntil = performance.now() + seconds * 1000; }
+function tip(text, seconds = 5) { $('tip').textContent = text; tipUntil = performance.now() + seconds * 1000; }
 function add(kind, e, more) { effects.push({ kind, x: e.x, y: e.y, at: performance.now(), length: 500, size: 50, color: '#fff', ...more }); }
 
 function handle(events) {
   for (const e of events) {
     if (e.t === 'grab') Sound.play('grab');
-    if (e.t === 'join') { Sound.play('join'); add('ring', e); coach('join'); }
+    if (e.t === 'join') { Sound.play('join'); add('ring', e); afterJoin(e.bond); }
     if (e.t === 'tighten') { Sound.play('tighten', e.n); add('ring', e, { size: 70 }); }
     if (e.t === 'letgo') { Sound.play('letgo'); add('bits', e, { color: '#e5007d', size: 60 }); }
-    if (e.t === 'zap') { Sound.play('zap'); add('bits', e, { color: '#e5007d', size: 90 }); tip('A spark broke a bond. Tap sparks to pop them.'); }
-    if (e.t === 'pop') { Sound.play('pop'); add('bits', e, { color: '#e5007d', size: 70 }); add('text', e, { text: '+10', size: 26, color: '#b00060', length: 800 }); }
-    if (e.t === 'expired') { Sound.play('expired'); tip(Rules.MOLECULES[e.key].name + ' ran out of time. Your streak starts again.'); }
+    if (e.t === 'noble') { Sound.play('miss'); tip('Helium has no hands to hold. Its outer shell is already full.'); }
     if (e.t === 'made') made(e);
-    if (e.t === 'break' || e.t === 'over') { Sound.play('end'); showResult(e.t === 'over'); }
+    if (e.t === 'done') doneAt = performance.now() + (calm ? 400 : 1100);
   }
-  if (events.some(e => ['made', 'expired', 'order', 'round'].includes(e.t))) drawOrders();
+}
+// After a first join in a level with double bonds, point at the tap that adds a hand.
+function afterJoin(bond) {
+  const A = Rules.atomById(game, bond.a), B = Rules.atomById(game, bond.b);
+  if (A && B && Rules.canTighten(game, bond) && wantsMore(game, A, B, bond.n)) tip('Both atoms still have a free hand. Tap one of them to hold on with another.');
 }
 function made(e) {
   const n = e.atoms.length, x = e.atoms.reduce((t, a) => t + a.x, 0) / n, y = e.atoms.reduce((t, a) => t + a.y, 0) / n;
-  const card = e.order && document.querySelector(`[data-order="${e.order}"]`), box = canvas.getBoundingClientRect();
+  const card = e.counted && document.querySelector(`[data-goal="${e.key}"]`), box = canvas.getBoundingClientRect();
   let tx = x, ty = y - 60;
   if (card) { const c = card.getBoundingClientRect(); tx = (c.left + c.width / 2 - box.left) / scale; ty = -30; }
-  add('fly', { x, y }, { tx, ty, order: e.order, atoms: e.atoms, bonds: e.bonds, length: calm ? 300 : 700 });
-  add('ring', { x, y }, { size: 130, length: 600 }); add('bits', { x, y }, { size: 120, length: 700 });
-  add('text', { x, y: Math.max(y - 46, 60) }, { text: '+' + e.points, size: e.order ? 42 : 28, color: e.order ? '#c41a22' : INK, length: 1200 });
-  Sound.play(e.order ? 'order' : 'made', e.combo);
   const m = e.key && Rules.MOLECULES[e.key];
-  if (m) {
-    if (!found[e.key]) { found[e.key] = 1; store.set('found', found); }
-    tip(`${m.name}! ${m.fact}`, 5);
-  } else tip(`${e.formula} is a valid molecule, but it is not on a card, so it earns few points.`, 5);
-  if (!e.order && m) tip(`${m.name}, but no card asks for it right now. Cards pay far more.`, 4);
-  coach('made');
-}
-// First-game hints, shown one after another.
-let lesson = 0;
-function coach(what) {
-  if (what === 'start') {
-    const r = game.round;
-    lesson = 0;
-    if (r === 0 && game.time > game.roundSeconds - 1) { lesson = 1; tip('Drag a white H onto a red O and let go. They join hands.', 600); }
-    else tip(r ? ['', 'Join O and O, then tap one of them to hold two hands.', 'Join N and N, then tap twice for three hands.', 'Build the big atoms first, then add the white H atoms.', 'Last round. Long molecules pay the most.'][r] : 'Fill the cards at the top.', 8);
-  }
-  if (what === 'join' && lesson === 1 && game.bonds.some(b => [b.a, b.b].map(id => Rules.atomById(game, id).el).sort().join('') === 'HO')) { lesson = 2; tip('Good. The card at the top shows water: O needs one more H to fill both hands.', 600); }
-  if (what === 'made' && lesson) { lesson = 0; }
+  add('fly', { x, y }, { tx, ty, counted: e.counted, atoms: e.atoms, bonds: e.bonds, length: calm ? 300 : 700 });
+  add('ring', { x, y }, { size: 130, length: 600 });
+  const label = Math.min(Math.max(x, 130), game.w - 130);   // keep the name on screen near the edges
+  add('text', { x: label, y: Math.max(y - 46, 60) }, { text: m ? m.name : subscript(e.formula), size: e.counted ? 38 : 26, color: e.counted ? '#c41a22' : INK, length: 1200 });
+  Sound.play(e.counted ? 'goal' : 'made');
+  if (e.counted) tip(`${m.name}, ${subscript(m.formula)}. ${m.fact}`);
+  else if (m && game.goal[e.key]) tip(`You already have enough ${m.name.toLowerCase()}. Look at the cards at the top.`);
+  else if (m) tip(`That is ${m.name.toLowerCase()}, ${subscript(m.formula)}. A real molecule, but not one this level asks for.`);
+  else tip(`${subscript(e.formula)}: every hand is held, but this level does not ask for it.`);
+  drawGoals(e.counted ? e.key : null);
 }
 
-// ---------- the bars around the arena ----------
-function drawOrders() {
-  const cards = game.orders.map(o => {
-    const m = Rules.MOLECULES[o.key];
-    return `<article class="order${drawn.includes(o.id) ? '' : ' new'}" data-order="${o.id}">${picture(o.key)}<div><h3>${m.name}</h3><p>${o.value} points</p></div><div class="bar"><i></i></div></article>`;
-  });
-  while (cards.length < 3) cards.push('<article class="order empty"></article>');
-  $('orders').innerHTML = cards.join('');
-  drawn = game.orders.map(o => o.id);
-}
-let drawn = [];
-const text = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
-function drawBars(now) {
-  if (game) {
-    const t = Math.ceil(game.time), p = me();
-    text('clock', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`);
-    text('score', p.score.toLocaleString('en')); text('combo', 'x' + Rules.multiplier(p.combo + 1));
-    text('roundName', `Round ${game.round + 1} of ${Rules.ROUNDS.length}`);
-    $('clock').classList.toggle('low', t <= 20);
-    if (t <= 10 && t !== lastSecond && !paused && game.phase === 'play') Sound.play('tick');
-    lastSecond = t;
-    for (const o of game.orders) {
-      const card = document.querySelector(`[data-order="${o.id}"]`); if (!card) continue;
-      card.querySelector('i').style.transform = `scaleX(${Math.max(0, o.left / o.seconds)})`;
-      card.classList.toggle('late', o.left < 15);
-    }
-  }
-  if (now > tipUntil) text('tip', '');
+// ---------- the goal cards ----------
+function drawGoals(bump) {
+  $('goals').innerHTML = Object.entries(game.goal).map(([key, count]) => {
+    const m = Rules.MOLECULES[key], got = Math.min(count, game.made[key] || 0);
+    const dots = Array.from({ length: count }, (_, i) => `<i class="${i < got ? 'on' : ''}"></i>`).join('');
+    return `<article class="goal${got >= count ? ' full' : ''}${key === bump ? ' bump' : ''}" data-goal="${key}" aria-label="${m.name}: ${got} of ${count}">${picture(key)}<div><h3>${m.name}</h3><p>${pretty(m.formula)}</p><p class="dots">${dots}</p></div></article>`;
+  }).join('');
 }
 
 // ---------- pointer ----------
 const where = ev => { const b = canvas.getBoundingClientRect(); return { x: (ev.clientX - b.left) / scale, y: (ev.clientY - b.top) / scale }; };
-const send = c => handle(Rules.command(game, ME, c));
-const live = () => game && !paused && game.phase === 'play';
+const send = c => handle(Rules.command(game, c));
+const live = () => game && open === null && game.phase === 'play';
 canvas.addEventListener('pointerdown', ev => {
   if (!live() || press || ev.button) return;
   const q = where(ev), touch = ev.pointerType === 'mouse' ? 6 : 16;
-  const spark = game.sparks.find(k => Math.hypot(k.x - q.x, k.y - q.y) < 28 + touch);
-  if (spark) { send({ t: 'pop', id: spark.id }); return; }
   let hit = null, near = 1e9;
   for (const a of game.atoms) { const d = Math.hypot(a.x - q.x, a.y - q.y) - Rules.RADIUS[a.el]; if (d < touch && d < near) { near = d; hit = a; } }
   for (const b of game.bonds) {                      // tapping right on the joined hands adds a hand there
@@ -305,97 +269,86 @@ function lift(ev, cancelled) {
   if (!press || ev.pointerId !== press.pointer) return;
   const p = press; press = null; canvas.classList.remove('hold');
   if (!game) return;
-  const before = game.bonds.length, full = game.atoms.length;
+  const before = game.bonds.length;
   send({ t: 'drop', join: p.moved && !cancelled });
   if (!p.moved && !cancelled && live()) send({ t: 'tighten', id: p.id });
-  else if (game.bonds.length === before && game.atoms.length === full) Sound.play('miss');
+  else if (p.moved && game.bonds.length === before) Sound.play('miss');
 }
 canvas.addEventListener('pointerup', ev => lift(ev, false));
 canvas.addEventListener('pointercancel', ev => lift(ev, true));
-function checkLongPress(now) {
+function checkLongPress(now) {                      // press and hold a joined atom to pull it free
   if (!press || press.moved || now - press.at < 600 || !game) return;
   const id = press.id; press = null; canvas.classList.remove('hold');
   send({ t: 'drop', join: false }); send({ t: 'letgo', id });
 }
 
-// ---------- menus ----------
-function show(id) { for (const q of ['title', 'pause', 'result', 'book']) $(q).hidden = q !== id; paused = id !== null; document.body.classList.toggle('home', !game); Sound.music(!paused, false); if (id) { const b = $(id).querySelector('.main'); b && b.focus({ preventScroll: true }); } }
-function startGame(roundSeconds) {
-  Sound.start();
-  game = Rules.create({ seed: Date.now() | 0, players: [ME], roundSeconds, w: shown().w, h: shown().h });
-  enter();
+// ---------- sheets ----------
+function show(id) {
+  if (press && game) { press = null; canvas.classList.remove('hold'); send({ t: 'drop', join: false }); }
+  open = id;
+  for (const q of ['title', 'intro', 'done']) $(q).hidden = q !== id;
+  document.body.classList.toggle('home', !game);
+  Sound.music(id === null);
+  if (id) { const b = $(id).querySelector('.main'); b && b.focus({ preventScroll: true }); }
 }
-function enter() {
-  arms.clear(); effects = []; drawOrders(); show(null); fit(); coach('start'); save();
-}
-function goHome() { game = null; press = null; $('orders').innerHTML = ''; tip('', 0); showTitle(); }
 function showTitle() {
-  const old = savedGame(); $('resumeBtn').hidden = !old;
-  if (old) $('resumeBtn').textContent = `Continue round ${old.round + 1}`;
-  const known = Object.keys(found).length, all = Object.keys(Rules.MOLECULES).length;
-  $('best').textContent = best.score ? `Best score ${best.score.toLocaleString('en')}. ${known} of ${all} molecules found.` : '';
+  $('levels').innerHTML = LEVELS.map((L, i) => {
+    const can = unlocked(i), done = finished.includes(i);
+    return `<li><button data-level="${i}" class="${done ? 'done' : ''}" ${can ? '' : 'disabled'} aria-label="Level ${i + 1}: ${L.title}${done ? ', completed' : can ? '' : ', locked'}">${picture(L.show)}<small>Level ${i + 1}</small><span>${L.title}</span></button></li>`;
+  }).join('');
+  const playing = game && game.phase === 'play';
+  $('playBtn').textContent = playing ? `Back to level ${level + 1}` : finished.length ? `Play level ${nextLevel() + 1}` : 'Start learning';
   show('title');
 }
-const savedGame = () => { const s = store.get('game', null); return s && s.v === 1 ? s : null; };
-function save() { if (game) store.set('game', game.phase === 'over' ? null : game); lastSave = performance.now(); }
-function resume(s) { game = s; for (const p of Object.values(s.players)) p.hold = null; fit(); drawOrders(); if (s.phase === 'break') showResult(false); else show('pause'); }
-
-function showResult(over) {
-  press = null; canvas.classList.remove('hold');
-  const p = me(), last = p.rounds[game.round], goals = Rules.starGoals(game, game.round);
+function controlsFor(L) {
+  return 'Drag an atom onto another to join them.' + (L.multi ? ' Tap a joined atom to add a hand.' : '') + ' Press and hold a joined atom to pull it free.';
+}
+function startLevel(i) {
+  const L = LEVELS[i], s = shown();
+  level = i; started = false; doneAt = 0;
+  game = Rules.create(L, { seed: Date.now() | 0, w: s.w, h: s.h });
+  arms.clear(); effects = []; tip('', 0);
+  $('levelNum').textContent = `Level ${i + 1} of ${LEVELS.length}`;
+  $('levelTitle').textContent = L.title;
+  drawGoals(null);
+  showIntro();
+  fit();
+}
+function showIntro() {
+  const L = LEVELS[level];
+  $('introNum').textContent = `Level ${level + 1} of ${LEVELS.length}`;
+  $('introTitle').textContent = L.title;
+  $('introArt').innerHTML = picture(L.show);
+  $('introIdea').textContent = L.idea;
+  $('introHow').textContent = L.how;
+  $('introControls').textContent = controlsFor(L);
+  $('startBtn').textContent = started ? 'Back to building' : 'Start building';
+  show('intro');
+}
+function finishLevel() {
+  doneAt = 0;
+  if (!finished.includes(level)) { finished.push(level); store.set('finished', finished); }
+  const L = LEVELS[level], last = level === LEVELS.length - 1;
+  $('doneTitle').textContent = L.title;
+  $('doneArt').innerHTML = picture(L.show);
+  $('doneText').textContent = L.learned + (last ? ' That is every level for now.' : '');
+  $('nextBtn').textContent = last ? 'All levels' : `Next: ${LEVELS[level + 1].title}`;
   tip('', 0);
-  if (!over) {
-    const next = NEW_IN_ROUND[game.round + 1];
-    $('resultTitle').textContent = `${Rules.ROUNDS[game.round].title}: done`;
-    $('stars').innerHTML = [1, 2, 3].map(n => star(last.stars >= n)).join('');
-    $('resultText').textContent = `You scored ${last.score.toLocaleString('en')} this round.` + (last.stars < 3 ? ` The next star was at ${goals[last.stars].toLocaleString('en')}.` : ' That is all three stars.');
-    $('resultBody').innerHTML = `<div class="next">${picture(next.key)}<div><b>Next: ${Rules.ROUNDS[game.round + 1].title.toLowerCase()}</b><br>${next.text}</div></div>`;
-    $('nextBtn').textContent = `Start round ${game.round + 2}`; $('homeBtn').hidden = true;
-  } else {
-    const total = p.rounds.reduce((n, r) => n + r.stars, 0), record = p.score > (best.score || 0) && game.roundSeconds === 180;
-    if (record) { best = { score: p.score }; store.set('best', best); }
-    const rank = total >= 14 ? 'Nobel material' : total >= 10 ? 'Lab leader' : total >= 5 ? 'Chemist' : 'Lab assistant';
-    $('resultTitle').textContent = `${p.score.toLocaleString('en')} points`;
-    $('stars').innerHTML = [1, 2, 3].map(n => star(total >= [5, 10, 14][n - 1])).join('');
-    $('resultText').textContent = `${rank}, with ${total} of 15 stars. You filled ${p.filled} ${p.filled === 1 ? 'card' : 'cards'}, and your longest streak was ${p.bestCombo}.` + (record ? ' That is your best score so far.' : '');
-    const top = Math.max(1, ...p.rounds.map(r => r.score));
-    $('resultBody').innerHTML = '<div class="rounds">' + p.rounds.map((r, i) => `<div><span>${Rules.ROUNDS[i].title}</span><i style="width:${r.score / top * 100}%"></i><b>${r.score.toLocaleString('en')}</b></div>`).join('') + '</div>';
-    $('nextBtn').textContent = 'Play again'; $('homeBtn').hidden = false;
-  }
-  show('result'); save();
+  Sound.play('done');
+  show('done');
 }
-let bookFrom = 'title';
-function openBook(from) {
-  bookFrom = from;
-  const keys = Object.keys(Rules.MOLECULES);
-  $('bookText').textContent = `You have made ${Object.keys(found).length} of ${keys.length}. Grey ones are still waiting for you.`;
-  $('bookList').innerHTML = keys.map(k => { const m = Rules.MOLECULES[k], got = found[k]; return `<div class="${got ? '' : 'todo'}">${picture(k)}<b>${m.name}</b><span>${pretty(m.formula)}</span>${got ? `<span>${m.fact}</span>` : ''}</div>`; }).join('');
-  show('book'); $('book').scrollTop = 0;
-}
+
+$('levels').addEventListener('click', ev => { const b = ev.target.closest('button[data-level]'); if (b && !b.disabled) { Sound.start(); startLevel(+b.dataset.level); } });
+$('playBtn').onclick = () => { Sound.start(); if (game && game.phase === 'play') show(started ? null : 'intro'); else startLevel(nextLevel()); };
+$('startBtn').onclick = () => { Sound.start(); show(null); if (!started) tip(LEVELS[level].tip, 12); started = true; };
+$('ideaBtn').onclick = showIntro;
+$('levelsBtn').onclick = showTitle;
+$('nextBtn').onclick = () => level === LEVELS.length - 1 ? showTitle() : startLevel(level + 1);
+$('allBtn').onclick = showTitle;
 function soundLabel() { $('soundBtn').textContent = Sound.on ? 'Sound on' : 'Sound off'; $('soundBtn').setAttribute('aria-pressed', Sound.on); }
-function pause() { if (live()) { if (press) { press = null; canvas.classList.remove('hold'); send({ t: 'drop', join: false }); } save(); show('pause'); } }
-
-$('playBtn').onclick = () => startGame(180);
-$('quickBtn').onclick = () => startGame(60);
-$('resumeBtn').onclick = () => { Sound.start(); resume(savedGame()); if (game.phase === 'play') show(null); };
-$('bookBtn').onclick = () => openBook('title');
-$('bookBtn2').onclick = () => openBook('pause');
-$('closeBook').onclick = () => show(bookFrom);
-$('pauseBtn').onclick = pause;
-$('goBtn').onclick = () => { Sound.start(); show(null); };
-$('quitBtn').onclick = () => { save(); goHome(); };
-$('homeBtn').onclick = goHome;
-$('nextBtn').onclick = () => { Sound.start(); if (game.phase === 'over') startGame(game.roundSeconds); else { send({ t: 'next' }); enter(); } };
 $('soundBtn').onclick = () => { Sound.on = !Sound.on; store.set('sound', Sound.on); soundLabel(); };
-addEventListener('keydown', ev => {
-  if (ev.key === 'p' || ev.key === 'Escape') { if (live()) pause(); else if (!$('pause').hidden) show(null); }
-  if (ev.key === 'm') $('soundBtn').click();
-});
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('keydown', ev => { if (ev.key === 'm' && !ev.metaKey && !ev.ctrlKey) $('soundBtn').click(); });
 new ResizeObserver(fit).observe($('stage'));
-
-$('how').innerHTML = [['H2O', 'Drag atoms together. H has one hand, O two, N three and C four.'], ['CO2', 'Tap a joined atom to hold on with one more hand.'], ['CH4', 'When no hand is empty, the molecule is done. Match the cards for points.']]
-  .map(([k, t]) => `<li>${picture(k)}<span>${t}</span></li>`).join('');
 
 // ---------- the loop: fixed ticks for the rules, one drawing per frame ----------
 let last = 0, owed = 0;
@@ -403,23 +356,13 @@ function frame(now) {
   requestAnimationFrame(frame);
   owed = Math.min(owed + (now - last) / 1000, .1); last = now;
   checkLongPress(now);
-  while (owed >= Rules.TICK) {
-    owed -= Rules.TICK;
-    if (live()) handle(Rules.step(game));
-    else if (!game && demo) { demo.time = 100; demo.orders.forEach(o => { o.left = 50; }); Rules.step(demo); }
-  }
-  if (live()) Sound.music(true, game.time < 30);
-  if (live() && now - lastSave > 4000) save();
-  draw(now); drawBars(now);
+  while (owed >= Rules.TICK) { owed -= Rules.TICK; const s = shown(); if (s) Rules.step(s); }
+  if (doneAt && now > doneAt) finishLevel();
+  draw(now);
+  if (now > tipUntil && $('tip').textContent) $('tip').textContent = '';
 }
-function boot(data) {
-  demo = Rules.create({ seed: 11, w: 900, h: 560 }); demo.orders = []; demo.sparks = [];
-  fit(); soundLabel();
-  if (data && data.game) resume(data.game); else showTitle();
-  document.fonts?.ready.then(fit);
-  requestAnimationFrame(t => { last = t; frame(t); });
-}
-const hot = globalThis.claude?.hot;
-hot?.snapshot?.(() => ({ game: game && game.phase !== 'over' ? game : null }));
-if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+demo = Rules.create(LEVELS[2], { seed: 11, w: 900, h: 560 });
+fit(); soundLabel(); showTitle();
+document.fonts?.ready.then(fit);
+requestAnimationFrame(t => { last = t; frame(t); });
 }

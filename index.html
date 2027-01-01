@@ -3,22 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>Molecule Rush</title>
-<meta name="claude:search" content="Molecule Rush is a chemistry arcade game played in the browser. Players drag drifting atoms together so that they join hands, and build water, carbon dioxide, methane and other real molecules to fill order cards before the timer ends. Five rounds of three minutes, with cartoon atoms that have eyes and mittens on a bright yellow field. A molecule puzzle, science game and matching game for one player.">
+<meta name="claude:search" content="Molecule Rush is a chemistry learning game played in the browser. Players drag cartoon atoms with hands together to build real molecules such as water, methane, carbon dioxide and nitrogen. Each level teaches one idea: atoms and molecules, chemical formulas, bonds, noble gases, double and triple bonds.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="home">
 <header id="hud">
-  <div class="stat"><small id="roundName">Round 1 of 5</small><b id="clock">3:00</b></div>
-  <div class="stat"><small>Score</small><b id="score">0</b></div>
-  <div class="stat" id="comboBox"><small>Streak</small><b id="combo">x1</b></div>
+  <div class="level"><small id="levelNum"></small><b id="levelTitle"></b></div>
   <nav>
+    <button id="ideaBtn">The idea</button>
     <button id="soundBtn" aria-pressed="true">Sound on</button>
-    <button id="pauseBtn">Pause</button>
+    <button id="levelsBtn">Levels</button>
   </nav>
 </header>
-<section id="orders" aria-label="Orders"></section>
+<section id="goals" aria-label="Molecules to build"></section>
 <main id="stage">
   <canvas id="arena" aria-label="Arena with drifting atoms. Drag one atom onto another to join them."></canvas>
   <p id="tip" aria-live="polite"></p>
@@ -27,44 +26,35 @@
 <section class="sheet" id="title">
   <div class="panel">
     <h1>Molecule Rush</h1>
-    <p class="lead">Atoms have hands, and every hand wants holding. Drag them together to build real molecules before the clock runs out.</p>
-    <ol id="how"></ol>
-    <p class="row">
-      <button class="main" id="playBtn">Play, 15 minutes</button>
-      <button id="resumeBtn" hidden>Continue last game</button>
-      <button id="quickBtn">Quick game, 5 minutes</button>
-      <button id="bookBtn">Molecule book</button>
-    </p>
-    <p id="best"></p>
+    <p class="lead">Everything is made of atoms. Build real molecules with your own hands, and learn one idea of chemistry in every level.</p>
+    <ol id="levels"></ol>
+    <p class="row"><button class="main" id="playBtn"></button></p>
   </div>
 </section>
 
-<section class="sheet" id="pause" hidden>
+<section class="sheet" id="intro" hidden>
   <div class="panel small">
-    <h2>Paused</h2>
-    <p>Drag an atom onto another to join hands. Tap a joined atom to hold on with one more hand. Press and hold an atom to make it let go.</p>
-    <p class="row"><button class="main" id="goBtn">Keep playing</button><button id="bookBtn2">Molecule book</button><button id="quitBtn">Leave game</button></p>
+    <small class="kicker" id="introNum"></small>
+    <h2 id="introTitle"></h2>
+    <div class="art" id="introArt"></div>
+    <p class="lead" id="introIdea"></p>
+    <p class="task"><b>Your task</b><span id="introHow"></span></p>
+    <p class="controls" id="introControls"></p>
+    <p class="row"><button class="main" id="startBtn">Start building</button></p>
   </div>
 </section>
 
-<section class="sheet" id="result" hidden>
-  <div class="panel">
-    <h2 id="resultTitle"></h2>
-    <div id="stars"></div>
-    <p class="lead" id="resultText"></p>
-    <div id="resultBody"></div>
-    <p class="row"><button class="main" id="nextBtn"></button><button id="homeBtn" hidden>Back to start</button></p>
+<section class="sheet" id="done" hidden>
+  <div class="panel small">
+    <small class="kicker">Level complete</small>
+    <h2 id="doneTitle"></h2>
+    <div class="art" id="doneArt"></div>
+    <p class="lead" id="doneText"></p>
+    <p class="row"><button class="main" id="nextBtn"></button><button id="allBtn">All levels</button></p>
   </div>
 </section>
-
-<section class="sheet" id="book" hidden>
-  <div class="panel wide">
-    <h2>Molecule book</h2>
-    <p id="bookText"></p>
-    <div id="bookList"></div>
-    <p class="row"><button class="main" id="closeBook">Close</button></p>
-  </div>
-</section>
+<script src="molecules.js"></script>
+<script src="levels.js"></script>
 <script src="rules.js"></script>
 <script src="sound.js"></script>
 <script src="game.js"></script>
