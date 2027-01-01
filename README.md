@@ -28,13 +28,24 @@ Open `index.html` in a browser. There is no build step and nothing to install.
 | 9 | Carbon doubles up | C₂H₄, C₂H₂ |
 | 10 | Molecules of life | urea, acetic acid |
 
-**Reactions.** These levels start with whole molecules and a fixed set of atoms. Break them apart, then rebuild the same atoms.
+**Reactions.** These levels start with whole molecules and a fixed set of atoms. Use the spark
+to break them apart, then rebuild the same atoms.
 
 | # | Idea | Reaction |
 |---|---|---|
 | 11 | Atoms are rearranged, never created or destroyed | 2 H₂ + O₂ → 2 H₂O |
 | 12 | Where the heat of burning comes from | CH₄ + 2 O₂ → CO₂ + 2 H₂O |
 | 13 | Balancing equations | N₂ + 3 H₂ → 2 NH₃ |
+
+## Tools
+
+Some levels give the player a tool. Each one stands for a real idea from the book.
+
+- **Spark** (levels 11–13): drag it onto a molecule, or tap it and then the molecule, to break
+  the molecule apart. It stands for activation energy: breaking bonds always takes energy in.
+  In these levels it is the only way to break bonds.
+
+Tools are listed in `TOOLS` in `game.js`, and a level turns one on with `tools: ['spark']` in `levels.js`.
 
 ## Files
 

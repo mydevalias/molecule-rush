@@ -7,6 +7,10 @@ const LOOK = {                 // body colour, shaded side, letter colour
   C: ['#46404f', '#2c2733', '#fff'], He: ['#7fe0dc', '#4fbdb9', INK],
 };
 const ELEMENTS = { H: 'Hydrogen', O: 'Oxygen', N: 'Nitrogen', C: 'Carbon', He: 'Helium' };
+// Tools the player can use in some levels. The text is shown on the level's idea sheet.
+const TOOLS = {
+  spark: { name: 'The spark', text: 'A spark gives a molecule the energy to break its bonds. Breaking a bond always takes energy. The push a reaction needs to get started is called its activation energy.' },
+};
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- things remembered in this browser ----------
@@ -172,11 +176,23 @@ function draw(now) {
     mitten(x, y, calm ? 11 : 11 + Math.sin(now / 150), '#fff');
     ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
   }
-  if (press && hold !== null && !press.moved && s.bonds.some(b => b.a === hold || b.b === hold)) {    // ring that fills up before letting go
+  if (press && hold !== null && !press.moved && !game.tools.includes('spark') && s.bonds.some(b => b.a === hold || b.b === hold)) {    // ring that fills up before letting go
     const a = Rules.atomById(s, hold), f = (now - press.at - 180) / 420;
     if (a && f > 0) { ctx.lineWidth = 7; ctx.strokeStyle = '#e5007d'; ctx.beginPath(); ctx.arc(a.x, a.y, Rules.RADIUS[a.el] + 14, -1.57, -1.57 + Math.min(1, f) * 6.283); ctx.stroke(); }
   }
+  if (spark && spark.carried) {              // the spark being dragged, and the molecule it would hit
+    const a = sparkTarget(spark);
+    if (a) { ctx.setLineDash([9, 8]); ctx.lineWidth = 5; ctx.strokeStyle = '#e5007d'; ctx.beginPath(); ctx.arc(a.x, a.y, Rules.RADIUS[a.el] + 12, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    drawSpark(spark.x, spark.y, now);
+  }
   drawEffects(now);
+}
+function drawSpark(x, y, now) {
+  const spin = calm ? 0 : now / 120;
+  ctx.beginPath();
+  for (let i = 0; i < 14; i++) { const r = i % 2 ? 9 : 21; ctx.lineTo(x + Math.cos(spin + i * .449) * r, y + Math.sin(spin + i * .449) * r); }
+  ctx.closePath(); ctx.fillStyle = '#e5007d'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill();
 }
 function drawEffects(now) {
   effects = effects.filter(e => now - e.at < e.length);
@@ -209,6 +225,12 @@ function handle(events) {
     if (e.t === 'tighten') { Sound.play('tighten', e.n); add('ring', e, { size: 70 }); }
     if (e.t === 'letgo') { Sound.play('letgo'); add('bits', e, { color: '#e5007d', size: 60 }); }
     if (e.t === 'noble') { Sound.play('miss'); tip('Helium has no hands to hold. Its outer shell is already full.'); }
+    if (e.t === 'full') tip(game.tools.includes('spark') ? 'No free hands there. Use the spark to break a molecule apart first.' : 'No free hands there. Press and hold an atom to pull it free first.');
+    if (e.t === 'spark') {
+      Sound.play('spark'); add('bits', e, { color: '#e5007d', size: 110, length: 600 }); add('ring', e, { color: '#e5007d', size: 120, length: 500 });
+      const m = e.key && Rules.MOLECULES[e.key];
+      tip(m ? `The spark broke ${m.name.toLowerCase()} apart. Its atoms are free to find new partners.` : 'The spark broke it apart.');
+    }
     if (e.t === 'made') made(e);
     if (e.t === 'done') doneAt = performance.now() + (calm ? 400 : 1100);
   }
@@ -254,6 +276,7 @@ const send = c => handle(Rules.command(game, c));
 const live = () => game && open === null && game.phase === 'play';
 canvas.addEventListener('pointerdown', ev => {
   if (!live() || press || ev.button) return;
+  if (spark && spark.armed) { useSpark(where(ev)); return; }
   const q = where(ev), touch = ev.pointerType === 'mouse' ? 6 : 16;
   let hit = null, near = 1e9;
   for (const a of game.atoms) { const d = Math.hypot(a.x - q.x, a.y - q.y) - Rules.RADIUS[a.el]; if (d < touch && d < near) { near = d; hit = a; } }
@@ -285,15 +308,52 @@ function lift(ev, cancelled) {
 canvas.addEventListener('pointerup', ev => lift(ev, false));
 canvas.addEventListener('pointercancel', ev => lift(ev, true));
 function checkLongPress(now) {                      // press and hold a joined atom to pull it free
-  if (!press || press.moved || now - press.at < 600 || !game) return;
+  if (!press || press.moved || now - press.at < 600 || !game || game.tools.includes('spark')) return;
   const id = press.id; press = null; canvas.classList.remove('hold');
   send({ t: 'drop', join: false }); send({ t: 'letgo', id });
 }
 
+// ---------- the spark tool ----------
+// Drag it from its button onto a molecule, or tap the button and then tap the molecule.
+let spark = null;              // { carried, armed, pointer, x, y } in arena units
+function setSpark(v) { spark = v; $('sparkTool').classList.toggle('armed', !!(v && v.armed)); }
+function sparkTarget(q) {       // the bonded atom under this point, if any
+  let best = null, near = 1e9;
+  for (const a of game.atoms) {
+    const d = Math.hypot(a.x - q.x, a.y - q.y) - Rules.RADIUS[a.el];
+    if (d < 14 && d < near && Rules.groupOf(game, a.id).size > 1) { near = d; best = a; }
+  }
+  return best;
+}
+function useSpark(q) {
+  setSpark(null);
+  const a = sparkTarget(q);
+  if (a) send({ t: 'spark', id: a.id }); else { Sound.play('miss'); tip('The spark only works on atoms that are joined together.'); }
+}
+const sparkBtn = $('sparkTool');
+sparkBtn.addEventListener('pointerdown', ev => {
+  if (!live() || ev.button) return;
+  ev.preventDefault();
+  try { sparkBtn.setPointerCapture(ev.pointerId); } catch {}
+  setSpark({ carried: false, armed: false, pointer: ev.pointerId, sx: ev.clientX, sy: ev.clientY, ...where(ev) });
+});
+sparkBtn.addEventListener('pointermove', ev => {
+  if (!spark || spark.pointer !== ev.pointerId) return;
+  if (Math.hypot(ev.clientX - spark.sx, ev.clientY - spark.sy) > 8) spark.carried = true;
+  Object.assign(spark, where(ev));
+});
+sparkBtn.addEventListener('pointerup', ev => {
+  if (!spark || spark.pointer !== ev.pointerId) return;
+  if (spark.carried) useSpark(spark);
+  else { setSpark({ armed: true }); tip('Now tap a molecule to spark it.'); }
+});
+sparkBtn.addEventListener('pointercancel', () => setSpark(null));
+sparkBtn.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && live()) { ev.preventDefault(); setSpark({ armed: true }); tip('Now tap a molecule to spark it.'); } });
+
 // ---------- sheets ----------
 function show(id) {
   if (press && game) { press = null; canvas.classList.remove('hold'); send({ t: 'drop', join: false }); }
-  open = id;
+  open = id; setSpark(null);
   for (const q of ['title', 'intro', 'done']) $(q).hidden = q !== id;
   document.body.classList.toggle('home', !game);
   Sound.music(id === null);
@@ -311,13 +371,14 @@ function showTitle() {
 }
 function controlsFor(L) {
   return 'Drag an atom onto another to join them.' + (L.multi ? ' Tap a joined atom to add a hand.' : '') +
-    (L.reaction ? ' Press and hold an atom to break all its bonds.' : ' Press and hold a joined atom to pull it free.');
+    (L.tools?.includes('spark') ? ' Drag the spark onto a molecule, or tap the spark and then the molecule, to break it apart.' : ' Press and hold a joined atom to pull it free.');
 }
 function startLevel(i) {
   const L = LEVELS[i], s = shown();
   level = i; started = false; doneAt = 0;
   game = Rules.create(L, { seed: Date.now() | 0, w: s.w, h: s.h });
   arms.clear(); effects = []; tip('', 0);
+  $('tools').hidden = !L.tools?.includes('spark');
   $('levelNum').textContent = `Level ${i + 1} of ${LEVELS.length}`;
   $('levelTitle').textContent = L.title;
   drawGoals(null);
@@ -332,6 +393,9 @@ function showIntro() {
   $('introIdea').textContent = L.idea;
   $('introHow').textContent = L.how;
   $('introControls').textContent = controlsFor(L);
+  const tools = (L.tools || []).map(t => TOOLS[t]);
+  $('introTool').hidden = !tools.length;
+  $('introTool').innerHTML = tools.map(t => `<b>Tool: ${t.name.toLowerCase()}</b><span>${t.text}</span>`).join('');
   $('startBtn').textContent = started ? 'Back to building' : 'Start building';
   show('intro');
 }

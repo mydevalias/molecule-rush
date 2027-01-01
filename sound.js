@@ -31,6 +31,7 @@ const EFFECTS = {
   miss: t => tone(200, t, .1, 'sine', .15, 140),
   letgo: t => tone(500, t, .22, 'triangle', .2, 160),
   made: t => { tone(note(5), t, .12, 'triangle', .2); tone(note(8), t + .07, .18, 'triangle', .2); },
+  spark: t => { tone(900, t, .22, 'sawtooth', .08, 90); tone(1400, t + .05, .12, 'square', .05, 2600); },
   goal: t => { for (let i = 0; i < 4; i++) tone(note(6 + i), t + i * .07, .28, 'triangle', .26); },
   done: t => [5, 7, 9, 10].forEach((n, i) => tone(note(n), t + i * .13, .5, 'triangle', .25)),
 };

@@ -59,7 +59,7 @@ const goalMet = s => Object.entries(s.goal).every(([key, n]) => (s.made[key] || 
 function create(level, { seed = 1, w = 900, h = 560 } = {}) {
   const r = level.reaction;
   const s = { seed, w, h, tick: 0, nextId: 1, phase: 'play', atoms: [], bonds: [], hold: null, x: 0, y: 0,
-    goal: { ...(r ? r.to : level.goal) }, made: {}, pool: r ? {} : { ...level.atoms }, fixed: !!r, multi: !!level.multi, spawnWait: 0 };
+    goal: { ...(r ? r.to : level.goal) }, made: {}, pool: r ? {} : { ...level.atoms }, fixed: !!r, multi: !!level.multi, tools: [...(level.tools || [])], spawnWait: 0 };
   if (r) { for (const [key, n] of Object.entries(r.from)) for (let i = 0; i < n; i++) addMolecule(s, key); }
   for (const [el, n] of Object.entries(s.pool)) for (let i = 0; i < n; i++) addAtom(s, el, true);
   return s;
@@ -96,7 +96,8 @@ function addMolecule(s, key) {   // a whole molecule, laid out as in its picture
 }
 
 // ---------- what the player does ----------
-// { t:'grab', id, x, y }  { t:'move', x, y }  { t:'drop', join }  { t:'tighten', id, with }  { t:'letgo', id }
+// { t:'grab', id, x, y }  { t:'move', x, y }  { t:'drop', join }  { t:'tighten', id, with }  { t:'letgo', id }  { t:'spark', id }
+// In a level with the spark tool, bonds break only with the spark: press and hold does nothing there.
 function command(s, c) {
   const events = [];
   if (s.phase !== 'play') return events;
@@ -112,7 +113,11 @@ function command(s, c) {
       s.bonds.push(bond);
       events.push({ t: 'join', bond, x: (join.a.x + join.b.x) / 2, y: (join.a.y + join.b.y) / 2 });
       finishIfFull(s, join.a.id, events);
-    } else if (c.join && held !== null && nearNoble(s, held)) events.push({ t: 'noble' });
+    } else if (c.join && held !== null) {       // dropped next to an atom but could not join: say why
+      const n = nearestOther(s, held);
+      if (n && HANDS[n.el] === 0) events.push({ t: 'noble' });
+      else if (n) events.push({ t: 'full' });
+    }
   } else if (c.t === 'tighten') {
     const b = bondsOf(s, c.id).find(b => (c.with === undefined || b.a === c.with || b.b === c.with) && canTighten(s, b));
     if (b) {
@@ -121,11 +126,24 @@ function command(s, c) {
       events.push({ t: 'tighten', n: b.n, x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 });
       finishIfFull(s, c.id, events);
     }
-  } else if (c.t === 'letgo') {
+  } else if (c.t === 'letgo' && !s.tools.includes('spark')) {
     const a = atomById(s, c.id);
     if (a && bondsOf(s, c.id).length) {
       s.bonds = s.bonds.filter(b => b.a !== c.id && b.b !== c.id);
       events.push({ t: 'letgo', x: a.x, y: a.y });
+    }
+  } else if (c.t === 'spark' && s.tools.includes('spark')) {   // energy in: the whole molecule breaks apart
+    const ids = groupOf(s, c.id), atoms = s.atoms.filter(a => ids.has(a.id));
+    if (atoms.length > 1) {
+      const bonds = s.bonds.filter(b => ids.has(b.a));
+      const x = atoms.reduce((t, a) => t + a.x, 0) / atoms.length, y = atoms.reduce((t, a) => t + a.y, 0) / atoms.length;
+      s.bonds = s.bonds.filter(b => !ids.has(b.a));
+      for (const a of atoms) {            // the freed atoms fly apart, then slow back to a drift
+        const d = Math.hypot(a.x - x, a.y - y);
+        if (d > 1) { a.vx = (a.x - x) / d * 200; a.vy = (a.y - y) / d * 200; }
+      }
+      if (ids.has(s.hold)) s.hold = null;
+      events.push({ t: 'spark', x, y, key: KNOWN[signature(atoms, bonds)] || null });
     }
   }
   return events;
@@ -143,10 +161,15 @@ function findPartner(s) {
   }
   return best;
 }
-// True when the carried atoms were dropped right next to an atom with no hands, such as helium.
-function nearNoble(s, id) {
-  const mine = s.atoms.filter(a => groupOf(s, id).has(a.id));
-  return s.atoms.some(n => HANDS[n.el] === 0 && mine.some(a => Math.hypot(a.x - n.x, a.y - n.y) - RADIUS[a.el] - RADIUS[n.el] < JOIN_REACH));
+// The closest atom outside the carried group, if one is within joining reach, or null.
+function nearestOther(s, id) {
+  const group = groupOf(s, id), mine = s.atoms.filter(a => group.has(a.id));
+  let best = null, gap = JOIN_REACH;
+  for (const n of s.atoms) if (!group.has(n.id)) for (const a of mine) {
+    const d = Math.hypot(a.x - n.x, a.y - n.y) - RADIUS[a.el] - RADIUS[n.el];
+    if (d < gap) { gap = d; best = n; }
+  }
+  return best;
 }
 function finishIfFull(s, id, events) {
   const ids = groupOf(s, id), atoms = s.atoms.filter(a => ids.has(a.id));

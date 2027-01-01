@@ -9,6 +9,7 @@
 //   show     the molecule (or single atom) pictured for this level
 //   part     the group of levels it belongs to, shown as a heading on the level list
 //   reaction { from, to }: instead of goal and atoms, start with whole molecules and rebuild the same atoms
+//   tools    tools the player can use in this level, such as 'spark' (see TOOLS in game.js)
 globalThis.LEVELS = [
   {
     part: 'Atoms and bonds', title: 'Atoms join up', show: 'H2',
@@ -93,25 +94,25 @@ globalThis.LEVELS = [
   {
     part: 'Reactions', title: 'Atoms are rearranged', show: 'H2O', multi: true,
     idea: 'In a chemical reaction, bonds break and new bonds form. The atoms leave their old partners and join new ones. Atoms are never created or destroyed, only rearranged.',
-    how: 'You have 2 hydrogen and 1 oxygen molecule, and no other atoms. Press and hold an atom to break its bonds, then rebuild the same atoms into 2 waters.',
-    tip: 'Press and hold an atom to break its bonds.',
-    learned: '2 H₂ + O₂ → 2 H₂O. Four hydrogen atoms and two oxygen atoms before, and the same after. Hydrogen burning in oxygen is the reaction that powered the main engines of the Space Shuttle.',
-    reaction: { from: { H2: 2, O2: 1 }, to: { H2O: 2 } },
+    how: 'You have 2 hydrogen molecules and 1 oxygen molecule, and no other atoms. Drag the spark onto each molecule to break it apart, then rebuild the same atoms into 2 waters.',
+    tip: 'Drag the spark onto a molecule to break it apart.',
+    learned: '2 H₂ + O₂ → 2 H₂O. Four hydrogen atoms and two oxygen atoms before, and the same after. In real life a spark breaks only a few molecules. Their loose atoms steal partners from other molecules, which frees more atoms, over and over: a chain reaction. That is why hydrogen and oxygen explode instead of burning gently. It is also the reaction that powered the main engines of the Space Shuttle.',
+    reaction: { from: { H2: 2, O2: 1 }, to: { H2O: 2 } }, tools: ['spark'],
   },
   {
     part: 'Reactions', title: 'Where the heat comes from', show: 'CO2', multi: true,
     idea: 'Breaking a bond always takes energy, and making one always gives energy out. When methane burns, the new bonds are stronger than the old ones, so more energy comes out than goes in. That is the heat of the flame.',
-    how: 'Break up the methane and the oxygen, then build 1 carbon dioxide and 2 waters from the same atoms.',
-    tip: 'Press and hold the C to break methane apart.',
-    learned: 'CH₄ + 2 O₂ → CO₂ + 2 H₂O. This is the blue flame of a gas cooker. The energy was not stored in the methane. It comes from the new bonds in carbon dioxide and water holding more tightly than the old ones.',
-    reaction: { from: { CH4: 1, O2: 2 }, to: { CO2: 1, H2O: 2 } },
+    how: 'Spark the methane and the oxygen to break them apart, then build 1 carbon dioxide and 2 waters from the same atoms.',
+    tip: 'Drag the spark onto the methane.',
+    learned: 'CH₄ + 2 O₂ → CO₂ + 2 H₂O. This is the blue flame of a gas cooker. The energy was not stored in the methane. It comes from the new bonds in carbon dioxide and water holding more tightly than the old ones. The spark is only needed at the start: once the gas is burning, the heat of the flame breaks the next molecules.',
+    reaction: { from: { CH4: 1, O2: 2 }, to: { CO2: 1, H2O: 2 } }, tools: ['spark'],
   },
   {
     part: 'Reactions', title: 'Balancing equations', show: 'NH3', multi: true,
     idea: 'The big numbers in an equation count molecules. They are chosen so that every atom on the left turns up on the right. You may change the big numbers, but never the small ones: those decide what the substance is.',
-    how: 'One nitrogen and three hydrogen molecules make two ammonia. Break them all up and build 2 ammonia.',
-    tip: 'Nitrogen’s triple bond breaks too: press and hold an N.',
+    how: 'One nitrogen and three hydrogen molecules make two ammonia. Spark them all and build 2 ammonia.',
+    tip: 'Spark the nitrogen too: even a triple bond breaks.',
     learned: 'N₂ + 3 H₂ → 2 NH₃: 2 nitrogen and 6 hydrogen atoms on each side. Factories make ammonia this way for fertiliser, which helps feed billions of people. Nitrogen’s triple bond is so hard to break that they need great heat, high pressure and an iron catalyst.',
-    reaction: { from: { N2: 1, H2: 3 }, to: { NH3: 2 } },
+    reaction: { from: { N2: 1, H2: 3 }, to: { NH3: 2 } }, tools: ['spark'],
   },
 ];
