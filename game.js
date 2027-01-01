@@ -555,7 +555,7 @@ function showChapter(n) {
   show('chapter');
 }
 
-// ---------- a lesson: a few pages, each a picture and a sentence or two ----------
+// ---------- a lesson: a few pages, each a picture and a short text beside it ----------
 let lesson = null, page = 0, stopArt = () => {};
 function showLesson(L, at = 0) {
   lesson = L; page = at;
@@ -563,7 +563,12 @@ function showLesson(L, at = 0) {
   const p = L.pages[page], last = page === L.pages.length - 1, next = after({ lesson: L });
   $('lessonNum').textContent = `Lesson · ${L.title} · ${page + 1} of ${L.pages.length}`;
   $('lessonTitle').textContent = p.title;
-  $('lessonText').textContent = p.text;
+  const keep = t => t.replace(/([A-Z][a-z]?)([–=≡])([A-Z])/g, '$1\u2060$2\u2060$3');   // never break a bond name such as O–H across lines
+  $('lessonText').textContent = keep(p.text);
+  $('lessonMore').textContent = keep(p.more || '');
+  const tip = document.createElement('b'); tip.textContent = 'Try this:';
+  $('lessonTry').replaceChildren(...(p.try ? [tip, ' ' + keep(p.try)] : []));
+  $('lessonTry').hidden = !p.try;
   stopArt = LessonArt.show(p.art, $('lessonArt'));
   $('lessonNext').textContent = !last ? 'Next' : next ? `Next: ${titleOf(next)}` : 'All chapters';
   $('lessonBack').textContent = page ? 'Back' : 'Chapter';

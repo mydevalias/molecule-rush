@@ -77,7 +77,7 @@ ART.elements = el => {
   const body = [['O', 65, LOOK.O[0], '#fff'], ['C', 18, LOOK.C[0], '#fff'], ['H', 10, '#fff', INK], ['N', 3, LOOK.N[0], '#fff'], ['', 4, '#d8d2e2', INK]];
   let x = 12, bar = '';
   for (const [s, pct, fill, ink] of body) { const w = pct * 3.36; bar += `<rect x="${x}" y="136" width="${w}" height="30" fill="${fill}" stroke="${INK}" stroke-width="2"/>` + (pct > 15 ? text(x + w / 2, 156, `${s} ${pct}%`, 13, 900, ink) : ''); x += w; }
-  el.innerHTML = svg(360, 192, tiles + text(348, 102, '…and about 70 more', 13, 700, SOFT, 'end') + text(12, 128, 'Your body, by weight', 13, 700, SOFT, 'start') + bar + text(348, 184, 'H 10%, N 3%, everything else 4%', 12, 700, SOFT, 'end'), 'Element tiles, and the elements in the human body');
+  el.innerHTML = svg(360, 192, tiles + text(348, 102, '…and about 70 more', 13, 700, SOFT, 'end') + text(12, 128, 'Your body, by weight', 13, 700, SOFT, 'start') + bar + text(348, 184, 'H 10%, N 3%, everything else 4%', 13, 700, SOFT, 'end'), 'Element tiles, and the elements in the human body');
 };
 
 // A full stop, and the carbon atoms that would fit across it.
@@ -119,7 +119,7 @@ ART.particles = el => {
   const cloud = `<defs><radialGradient id="cloud"><stop offset="0" stop-color="rgb(255 255 255/.95)"/><stop offset=".6" stop-color="rgb(255 255 255/.55)"/><stop offset="1" stop-color="rgb(255 255 255/0)"/></radialGradient></defs><circle cx="115" cy="95" r="88" fill="url(#cloud)"/>`;
   const electrons = [[55, 60], [180, 70], [70, 150], [165, 140], [110, 22], [40, 105]].map(([x, y]) => ball(x, y, 5, ELECTRON, INK, 1.2)).join('');
   const key = [[PROTON, 'proton', 'charge +1'], [NEUTRON, 'neutron', 'no charge'], [ELECTRON, 'electron', 'charge −1']].map(([c, n, t], i) =>
-    ball(232, 48 + i * 48, 9, c, INK, 2) + text(250, 46 + i * 48, n, 15, 900, INK, 'start') + text(250, 63 + i * 48, t, 12, 500, SOFT, 'start')).join('');
+    ball(232, 48 + i * 48, 9, c, INK, 2) + text(250, 46 + i * 48, n, 15, 900, INK, 'start') + text(250, 63 + i * 48, t, 13, 500, SOFT, 'start')).join('');
   el.innerHTML = svg(360, 190, cloud + nucleus(115, 95, 6, 6, 7) + electrons + key, 'An atom: a nucleus of protons and neutrons, with electrons around it');
 };
 
@@ -170,7 +170,7 @@ ART.seats = el => {
   const pic = el.querySelector('[data-pic]'), slider = el.querySelector('input'), caption = el.querySelector('[data-caption]');
   const draw = () => {
     const z = +slider.value, [sym, name] = E[z - 1], shells = shellsOf(z);
-    let seats = `<path d="M142 200 A38 38 0 0 1 218 200 Z" fill="#ffe3a1" stroke="${INK}" stroke-width="3"/>` + text(180, 194, 'nucleus', 12, 700, SOFT);
+    let seats = `<path d="M142 200 A38 38 0 0 1 218 200 Z" fill="#ffe3a1" stroke="${INK}" stroke-width="3"/>` + text(180, 194, 'nucleus', 13, 700, SOFT);
     const from = Math.PI + .3, span = Math.PI - .6;              // each row is an arc of seats around the nucleus
     [[2, 62], [8, 112], [8, 160]].forEach(([cap, R], row) => {
       const filled = shells[row] || 0, outer = row === shells.length - 1;
@@ -179,7 +179,7 @@ ART.seats = el => {
         seats += k < filled ? ball(x, y, 9, ELECTRON, INK, 2) : ball(x, y, 9, '#fff', outer ? PINK : '#b9b1c7', 2.5);
       }
       const end = from + span + .12;
-      seats += text(180 + Math.cos(end) * R + 4, 200 + Math.sin(end) * R + 14, `shell ${row + 1}`, 11, 700, SOFT, 'start');
+      seats += text(180 + Math.cos(end) * R + 4, 200 + Math.sin(end) * R + 14, `shell ${row + 1}`, 12.5, 700, SOFT, 'start');
     });
     pic.innerHTML = svg(380, 206, seats, `${name}: shells ${shells.join(', ')}`);
     const full = shells.at(-1) === CAPACITY[shells.length - 1];
@@ -195,9 +195,9 @@ ART.noble = el => {
 
 // Hands are the empty seats of the outer shell.
 ART.hands = el => {
-  el.innerHTML = svg(520, 190, [[1, 50], [6, 155], [7, 260], [8, 365], [9, 470]].map(([z, x]) => {
+  el.innerHTML = svg(520, 194, [[1, 50], [6, 155], [7, 260], [8, 365], [9, 470]].map(([z, x]) => {
     const shells = shellsOf(z), empty = CAPACITY[shells.length - 1] - shells.at(-1);
-    return shellAtom(x, 82, z, { ring: 24, gap: 20, hands: true }) + text(x, 158, E[z - 1][1], 14, 900) + text(x, 180, `${empty} hand${empty > 1 ? 's' : ''}`, 15, 900, PINK);
+    return shellAtom(x, 82, z, { ring: 24, gap: 20, hands: true }) + text(x, 160, E[z - 1][1], 17, 900) + text(x, 184, `${empty} hand${empty > 1 ? 's' : ''}`, 18, 900, PINK);
   }).join(''), 'Hydrogen, carbon, nitrogen, oxygen and fluorine with their empty seats');
 };
 
@@ -233,6 +233,10 @@ ART.tap = el => {
   };
   draw();
 };
+
+// A formula for SVG text: each number after a letter is drawn small and lowered, as in H₂O.
+// (The font's own subscript characters sit badly in SVG, so they are not used there.)
+const formula = f => f.replace(/([A-Za-z])(\d+)/g, '$1<tspan font-size="68%" dy=".32em">$2</tspan><tspan font-size="68%" dy="-.32em">\u200b</tspan>');
 
 // ---------- carbon ----------
 const SUB = n => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
@@ -282,7 +286,7 @@ ART.forms = el => {
     }
     const sorted = [...pts].sort((a, b) => b[2] - a[2]);          // the back layer first, so the front one covers it
     return out + sorted.map(([x, y, back]) => ball(x, y, back ? 8 : 11.5, back ? '#8a8494' : LOOK.C[0], INK, 2)).join('') +
-      text(340, 186, 'small, pale atoms: further back', 11, 700, SOFT, 'end');
+      text(340, 186, 'small, pale atoms: further back', 12.5, 700, SOFT, 'end');
   };
   const sheets = () => {          // one sheet from above (hexagons), and the stack from the side
     const R = 17, pts = new Map(), edges = new Set();
@@ -294,13 +298,13 @@ ART.forms = el => {
     let out = '';
     for (const e of edges) { const [a, b] = e.split('|').map(t => t.split(',')); out += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${INK}" stroke-width="2.5"/>`; }
     for (const [x, y] of pts.values()) out += ball(x, y, 5.5, LOOK.C[0], INK, 1.5);
-    out += text(80, 178, 'one sheet, from above', 12, 700, SOFT);
+    out += text(80, 178, 'one sheet, from above', 13, 700, SOFT);
     [0, 1, 2].forEach(k => {
       const y = 50 + k * 42;
       out += `<g data-sheet="${2 - k}"><line x1="212" y1="${y}" x2="332" y2="${y}" stroke="${INK}" stroke-width="3"/>` +
         Array.from({ length: 7 }, (_, i) => ball(212 + i * 20, y, 6, LOOK.C[0], INK, 1.5)).join('') + '</g>';
     });
-    return out + text(272, 178, 'stacked, from the side', 12, 700, SOFT) + text(272, 28, 'the sheets slide', 12, 900, PINK);
+    return out + text(272, 178, 'stacked, from the side', 13, 700, SOFT) + text(272, 28, 'the sheets slide', 13, 900, PINK);
   };
   const forms = {
     diamond: ['Diamond', 'Each carbon is joined to four others, in a 3D web. The hardest natural material.', web],
@@ -363,7 +367,7 @@ ART.hill = el => {
   const ground = x => 112 + 48 / (1 + Math.exp(-(x - 235) / 16)) - 72 * Math.exp(-(((x - 160) / 34) ** 2));   // y of the ground at x
   const path = Array.from({ length: 81 }, (_, i) => { const x = 10 + i * 4.25; return `${i ? 'L' : 'M'}${x.toFixed(1)} ${ground(x).toFixed(1)}`; }).join(' ');
   el.innerHTML = svg(360, 200, `<path d="${path} L350 200 L10 200Z" fill="#ffe9a8"/><path d="${path}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` +
-    text(50, 134, 'start', 13, 700, SOFT) + text(160, 22, 'the hump: some bonds must break first', 12, 700, SOFT) + text(300, 184, 'end: lower', 13, 700, SOFT) +
+    text(50, 134, 'start', 13, 700, SOFT) + text(160, 22, 'the hump: some bonds must break first', 13, 700, SOFT) + text(300, 184, 'end: lower', 13, 700, SOFT) +
     `<g data-ball>${ball(0, 0, 11, PINK, INK, 2.5)}</g><text data-out x="300" y="136" ${FONT} font-size="15" font-weight="900" fill="${PROTON}" text-anchor="middle" opacity="0">energy out!</text>`, 'An energy hill with a ball at the start') +
     `<p class="controls-row"><button data-do="small">Small push</button><button class="main" data-do="big">Big push</button></p><p class="caption" data-caption>The ball is the reaction at the start. Give it a push.</p>`;
   const B = el.querySelector('[data-ball]'), out = el.querySelector('[data-out]'), caption = el.querySelector('[data-caption]');
@@ -425,14 +429,14 @@ ART.balance = el => {
   const labels = ['Break the old bonds', 'Make the new bonds', 'Start again'];
   let stage = 0, stop = () => {};
   const bar = (y, w, fill, title, sum) => `<rect x="30" y="${y}" width="${w}" height="30" rx="6" fill="${fill}" stroke="${INK}" stroke-width="2.5"/>` +
-    text(30, y - 8, title, 14, 900, INK, 'start') + text(30, y + 48, sum, 12, 700, SOFT, 'start');
+    text(30, y - 8, title, 14, 900, INK, 'start') + text(30, y + 48, sum, 13, 700, SOFT, 'start');
   const draw = t => {
     let out = '';
     if (stage >= 1) out += bar(26, tin * k * (stage === 1 ? t : 1), PINK, `Breaking: ${tin} kJ in`, '4 C–H and 2 O=O bonds');
     if (stage >= 2) out += bar(110, tout * k * t, '#f5a524', `Making: ${tout} kJ out`, '2 C=O and 4 O–H bonds') +
       (t === 1 ? `<line x1="${30 + tin * k}" y1="20" x2="${30 + tin * k}" y2="146" stroke="${INK}" stroke-width="2" stroke-dasharray="5 4"/>` +
         `<rect x="${30 + tin * k}" y="110" width="${(tout - tin) * k}" height="30" fill="${PROTON}" stroke="${INK}" stroke-width="2.5"/>` + text(180, 186, `The extra ${tout - tin} kJ is the heat of the flame`, 14, 900, PROTON) : '');
-    if (stage === 0) out = text(180, 100, 'CH₄ + 2 O₂ → CO₂ + 2 H₂O', 20, 900) + text(180, 130, 'Methane burning, for a mole (16 grams)', 13, 700, SOFT);
+    if (stage === 0) out = text(180, 100, formula('CH4 + 2 O2 → CO2 + 2 H2O'), 20, 900) + text(180, 130, 'Methane burning, for a mole (16 grams)', 13, 700, SOFT);
     pic.innerHTML = out;
   };
   btn.onclick = () => { stop(); stage = (stage + 1) % 3; btn.textContent = labels[stage]; stop = stage ? tween(900, draw) : (draw(1), () => {}); };

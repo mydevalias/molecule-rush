@@ -9,8 +9,10 @@ Open `index.html` in a browser. There is no build step and nothing to install.
 ## Chapters and lessons
 
 The home screen shows four chapters. Each chapter holds its levels and short picture lessons
-from the book. A lesson is 2–4 pages, each a picture and a sentence or two, and
-sits just before the level it prepares for:
+from the book. A lesson is 2–4 pages. Each page has a picture, most of which can be played with, and
+beside it a short main idea, a few sentences that explain it, and a “Try this” line for the picture. On
+wide screens the words sit to the right of the picture; on phones they go under it. Each lesson sits just
+before the level it prepares for:
 
 | Lesson | Comes before | Pictures |
 |---|---|---|

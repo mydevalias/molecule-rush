@@ -77,7 +77,7 @@ test('levels: no two levels share a title', () => {
   assert.equal(new Set(titles).size, titles.length, 'two levels have the same title');
 });
 
-test('lessons: each sits before a real level, with short pages and pictures that exist', () => {
+test('lessons: each sits before a real level, with pages of the right length and pictures that exist', () => {
   assert.equal(new Set(LESSONS.map(L => L.id)).size, LESSONS.length, 'two lessons share an id');
   for (const L of LESSONS) {
     assert.ok(Number.isInteger(L.before) && L.before >= 0 && L.before < LEVELS.length, `${L.id}: before ${L.before}`);
@@ -87,7 +87,9 @@ test('lessons: each sits before a real level, with short pages and pictures that
     for (const p of L.pages) {
       assert.ok(p.title, `${L.id}: a page without a title`);
       assert.ok(LessonArt.has(p.art), `${L.id}: no picture called ${p.art}`);
-      assert.ok(p.text && p.text.length <= 220, `${L.id} "${p.title}": text is ${p.text.length} characters, keep it under 220`);
+      assert.ok(p.text && p.text.length <= 220, `${L.id} "${p.title}": the main text is ${p.text.length} characters, keep it under 220`);
+      assert.ok(p.more && p.more.length <= 420, `${L.id} "${p.title}": the explanation is ${p.more ? p.more.length : 0} characters, keep it between 1 and 420`);
+      if (p.try) assert.ok(p.try.length <= 100, `${L.id} "${p.title}": "try this" is ${p.try.length} characters, keep it under 100`);
     }
   }
 });
