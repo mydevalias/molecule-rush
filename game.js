@@ -49,6 +49,11 @@ function picture(key) {
 const offsets = (n, gap) => n === 1 ? [0] : n === 2 ? [-gap / 2, gap / 2] : [-gap, 0, gap];
 const pretty = formula => formula.replace(/\d+/g, n => `<sub>${n}</sub>`);
 const subscript = formula => formula.replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);   // for plain text such as tips
+// A reaction as text, such as CH₄ + 2 O₂ → CO₂ + 2 H₂O, and as pictures for the level sheets.
+const side = list => Object.entries(list).map(([key, n]) => (n > 1 ? n + ' ' : '') + pretty(Rules.MOLECULES[key].formula)).join(' + ');
+const equation = r => `${side(r.from)} → ${side(r.to)}`;
+const sidePictures = list => Object.entries(list).map(([key, n]) => `${n > 1 ? `<b>${n}</b>` : ''}${picture(key)}`).join('<i>+</i>');
+const levelArt = L => L.reaction ? `<div class="reaction"><span>${sidePictures(L.reaction.from)}</span><span><i>→</i>${sidePictures(L.reaction.to)}</span></div>` : picture(L.show);
 
 // ---------- arena drawing ----------
 let paper = null;
@@ -219,12 +224,13 @@ function made(e) {
   let tx = x, ty = y - 60;
   if (card) { const c = card.getBoundingClientRect(); tx = (c.left + c.width / 2 - box.left) / scale; ty = -30; }
   const m = e.key && Rules.MOLECULES[e.key];
-  add('fly', { x, y }, { tx, ty, counted: e.counted, atoms: e.atoms, bonds: e.bonds, length: calm ? 300 : 700 });
+  if (!e.kept) add('fly', { x, y }, { tx, ty, counted: e.counted, atoms: e.atoms, bonds: e.bonds, length: calm ? 300 : 700 });
   add('ring', { x, y }, { size: 130, length: 600 });
   const label = Math.min(Math.max(x, 130), game.w - 130);   // keep the name on screen near the edges
   add('text', { x: label, y: Math.max(y - 46, 60) }, { text: m ? m.name : subscript(e.formula), size: e.counted ? 38 : 26, color: e.counted ? '#c41a22' : INK, length: 1200 });
   Sound.play(e.counted ? 'goal' : 'made');
   if (e.counted) tip(`${m.name}, ${subscript(m.formula)}. ${m.fact}`);
+  else if (e.kept) tip(`${m ? m.name : subscript(e.formula)} is not one of the products. Press and hold one of its atoms to break it up again.`);
   else if (m && game.goal[e.key]) tip(`You already have enough ${m.name.toLowerCase()}. Look at the cards at the top.`);
   else if (m) tip(`That is ${m.name.toLowerCase()}, ${subscript(m.formula)}. A real molecule, but not one this level asks for.`);
   else tip(`${subscript(e.formula)}: every hand is held, but this level does not ask for it.`);
@@ -238,6 +244,8 @@ function drawGoals(bump) {
     const dots = Array.from({ length: count }, (_, i) => `<i class="${i < got ? 'on' : ''}"></i>`).join('');
     return `<article class="goal${got >= count ? ' full' : ''}${key === bump ? ' bump' : ''}" data-goal="${key}" aria-label="${m.name}: ${got} of ${count}">${picture(key)}<div><h3>${m.name}</h3><p>${pretty(m.formula)}</p><p class="dots">${dots}</p></div></article>`;
   }).join('');
+  const r = LEVELS[level].reaction;
+  if (r) $('goals').insertAdjacentHTML('afterbegin', `<article class="goal equation"><small>The reaction</small><b>${equation(r)}</b></article>`);
 }
 
 // ---------- pointer ----------
@@ -294,14 +302,16 @@ function show(id) {
 function showTitle() {
   $('levels').innerHTML = LEVELS.map((L, i) => {
     const can = unlocked(i), done = finished.includes(i);
-    return `<li><button data-level="${i}" class="${done ? 'done' : ''}" ${can ? '' : 'disabled'} aria-label="Level ${i + 1}: ${L.title}${done ? ', completed' : can ? '' : ', locked'}">${picture(L.show)}<small>Level ${i + 1}</small><span>${L.title}</span></button></li>`;
+    const heading = i === 0 || L.part !== LEVELS[i - 1].part ? `<li class="part">${L.part}</li>` : '';
+    return `${heading}<li><button data-level="${i}" class="${done ? 'done' : ''}" ${can ? '' : 'disabled'} aria-label="Level ${i + 1}: ${L.title}${done ? ', completed' : can ? '' : ', locked'}">${picture(L.show)}<small>Level ${i + 1}</small><span>${L.title}</span></button></li>`;
   }).join('');
   const playing = game && game.phase === 'play';
   $('playBtn').textContent = playing ? `Back to level ${level + 1}` : finished.length ? `Play level ${nextLevel() + 1}` : 'Start learning';
   show('title');
 }
 function controlsFor(L) {
-  return 'Drag an atom onto another to join them.' + (L.multi ? ' Tap a joined atom to add a hand.' : '') + ' Press and hold a joined atom to pull it free.';
+  return 'Drag an atom onto another to join them.' + (L.multi ? ' Tap a joined atom to add a hand.' : '') +
+    (L.reaction ? ' Press and hold an atom to break all its bonds.' : ' Press and hold a joined atom to pull it free.');
 }
 function startLevel(i) {
   const L = LEVELS[i], s = shown();
@@ -318,7 +328,7 @@ function showIntro() {
   const L = LEVELS[level];
   $('introNum').textContent = `Level ${level + 1} of ${LEVELS.length}`;
   $('introTitle').textContent = L.title;
-  $('introArt').innerHTML = picture(L.show);
+  $('introArt').innerHTML = levelArt(L);
   $('introIdea').textContent = L.idea;
   $('introHow').textContent = L.how;
   $('introControls').textContent = controlsFor(L);
@@ -330,7 +340,7 @@ function finishLevel() {
   if (!finished.includes(level)) { finished.push(level); store.set('finished', finished); }
   const L = LEVELS[level], last = level === LEVELS.length - 1;
   $('doneTitle').textContent = L.title;
-  $('doneArt').innerHTML = picture(L.show);
+  $('doneArt').innerHTML = levelArt(L);
   $('doneText').textContent = L.learned + (last ? ' That is every level for now.' : '');
   $('nextBtn').textContent = last ? 'All levels' : `Next: ${LEVELS[level + 1].title}`;
   tip('', 0);

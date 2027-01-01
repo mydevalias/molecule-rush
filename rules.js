@@ -53,9 +53,14 @@ function formulaOf(atoms) {     // carbon first, then hydrogen, then the rest
 const goalMet = s => Object.entries(s.goal).every(([key, n]) => (s.made[key] || 0) >= n);
 
 // ---------- setting up ----------
+// A building level has a goal and a pool of loose atoms that is kept topped up. A reaction level
+// (level.reaction = { from, to }) starts with whole molecules and a fixed set of atoms: nothing is
+// added or taken away, so the player has to break the molecules apart and rebuild the same atoms.
 function create(level, { seed = 1, w = 900, h = 560 } = {}) {
+  const r = level.reaction;
   const s = { seed, w, h, tick: 0, nextId: 1, phase: 'play', atoms: [], bonds: [], hold: null, x: 0, y: 0,
-    goal: { ...level.goal }, made: {}, pool: { ...level.atoms }, multi: !!level.multi, spawnWait: 0 };
+    goal: { ...(r ? r.to : level.goal) }, made: {}, pool: r ? {} : { ...level.atoms }, fixed: !!r, multi: !!level.multi, spawnWait: 0 };
+  if (r) { for (const [key, n] of Object.entries(r.from)) for (let i = 0; i < n; i++) addMolecule(s, key); }
   for (const [el, n] of Object.entries(s.pool)) for (let i = 0; i < n; i++) addAtom(s, el, true);
   return s;
 }
@@ -74,6 +79,20 @@ function addAtom(s, el, anywhere) {
     if (!best || room > best.room) best = { x, y, room };
   }
   s.atoms.push({ id: s.nextId++, el, x: best.x, y: best.y, vx: Math.cos(angle) * SPEED, vy: Math.sin(angle) * SPEED });
+}
+function addMolecule(s, key) {   // a whole molecule, laid out as in its picture, in the emptiest of a few spots
+  const m = MOLECULES[key], K = 62, pad = 110, angle = random(s) * 6.283;
+  let best = null;
+  for (let i = 0; i < 12; i++) {
+    const x = pad + random(s) * (s.w - 2 * pad), y = pad + random(s) * (s.h - 2 * pad);
+    const room = Math.min(...s.atoms.map(a => Math.hypot(a.x - x, a.y - y)), 1e4);
+    if (!best || room > best.room) best = { x, y, room };
+  }
+  const ids = m.atoms.map(([el, x, y]) => {
+    s.atoms.push({ id: s.nextId, el, x: best.x + x * K, y: best.y + y * K, vx: Math.cos(angle) * SPEED, vy: Math.sin(angle) * SPEED });
+    return s.nextId++;
+  });
+  for (const [a, b, n] of m.bonds) s.bonds.push({ a: ids[a], b: ids[b], n });
 }
 
 // ---------- what the player does ----------
@@ -135,11 +154,14 @@ function finishIfFull(s, id, events) {
   const bonds = s.bonds.filter(b => ids.has(b.a));
   const key = KNOWN[signature(atoms, bonds)] || null;
   const counted = !!key && (s.made[key] || 0) < (s.goal[key] || 0);
-  if (key) s.made[key] = (s.made[key] || 0) + 1;
-  s.atoms = s.atoms.filter(a => !ids.has(a.id));
-  s.bonds = s.bonds.filter(b => !ids.has(b.a));
-  if (ids.has(s.hold)) s.hold = null;
-  events.push({ t: 'made', key, counted, formula: key ? MOLECULES[key].formula : formulaOf(atoms),
+  const kept = s.fixed && !counted;      // in a reaction the atoms are all there is, so a wrong molecule stays
+  if (counted) s.made[key] = (s.made[key] || 0) + 1;
+  if (!kept) {
+    s.atoms = s.atoms.filter(a => !ids.has(a.id));
+    s.bonds = s.bonds.filter(b => !ids.has(b.a));
+    if (ids.has(s.hold)) s.hold = null;
+  }
+  events.push({ t: 'made', key, counted, kept, formula: key ? MOLECULES[key].formula : formulaOf(atoms),
     atoms: atoms.map(a => ({ id: a.id, el: a.el, x: a.x, y: a.y })), bonds: bonds.map(b => ({ ...b })) });
   if (goalMet(s)) { s.phase = 'done'; s.hold = null; events.push({ t: 'done' }); }
 }
