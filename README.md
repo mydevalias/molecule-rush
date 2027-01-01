@@ -9,7 +9,7 @@ Open `index.html` in a browser. There is no build step and nothing to install.
 ## Chapters and lessons
 
 The home screen shows four chapters. Each chapter holds its levels and short picture lessons
-from chapters 1–4 of the book. A lesson is 3–4 pages, each a picture and a sentence or two, and
+from the book. A lesson is 3–4 pages, each a picture and a sentence or two, and
 sits just before the level it prepares for:
 
 | Lesson | Comes before | Pictures |
@@ -17,6 +17,9 @@ sits just before the level it prepares for:
 | Everything is atoms | level 1 | zoom into chocolate, the elements and your body, a full stop of atoms, a hot–cold slider |
 | Inside the atom | level 3 | the three particles, an atom you build one proton at a time, a stadium and a pea, clouds not planets |
 | Electron shells | level 4 | a slider filling seats 2, 8, 8, full noble gas shells, empty seats as hands |
+| Carbon’s superpower | level 7 | a slider growing a chain from methane to candle wax, diamond and graphite |
+| What a reaction is | level 11 | atoms swapping partners with a count before and after, a ball pushed over an energy hill |
+| Energy in bonds | level 12 | break and join a bond, the energy balance of burning methane step by step |
 | The periodic table | level 14 | rows and families, an element you tap, three families |
 
 Lessons are in `lessons.js`, their pictures in `lessonart.js`.

@@ -234,10 +234,220 @@ ART.tap = el => {
   draw();
 };
 
+// ---------- carbon ----------
+const SUB = n => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
+// A straight chain of n carbons with all its hydrogens, fitted into a box of width w around (cx, cy).
+function chain(n, cx, cy, w) {
+  const dx = Math.min(60, w / (n + 1.2)), rc = dx * .32, rh = dx * .22, L = dx * .85, lw = Math.max(1, dx * .08);
+  const x0 = cx - (n - 1) * dx / 2, zig = n > 1 ? dx * .22 : 0;
+  const C = Array.from({ length: n }, (_, i) => [x0 + i * dx, cy + (i % 2 ? -zig : zig)]);
+  const H = C.flatMap(([x, y], i) => [[x, y - L, x, y], [x, y + L, x, y]].concat(
+    i === 0 ? [[x - L, y, x, y]] : [], i === n - 1 ? [[x + L, y, x, y]] : []));
+  const line = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="${lw}"/>`;
+  const label = (x, y, el, r) => r >= 11 ? text(x, y + r * .36, el, r * .95, 900, LOOK[el][2]) : '';
+  return C.slice(1).map(([x, y], i) => line(C[i][0], C[i][1], x, y)).join('') + H.map(([x, y, fx, fy]) => line(fx, fy, x, y)).join('') +
+    H.map(([x, y]) => ball(x, y, rh, LOOK.H[0], INK, lw) + label(x, y, 'H', rh)).join('') +
+    C.map(([x, y]) => ball(x, y, rc, LOOK.C[0], INK, lw) + label(x, y, 'C', rc)).join('');
+}
+// Chains from methane to candle wax: a slider over real straight-chain hydrocarbons.
+const CHAINS = [
+  [1, 'Methane', 'a gas. The main part of natural gas.'],
+  [2, 'Ethane', 'a gas, also found in natural gas.'],
+  [3, 'Propane', 'a gas, burnt in camping stoves and barbecues.'],
+  [4, 'Butane', 'a gas, burnt in lighters.'],
+  [8, 'Octane', 'a liquid, found in petrol.'],
+  [16, 'Hexadecane', 'a liquid, found in diesel.'],
+  [30, 'Triacontane', 'a solid, like the chains in candle wax.'],
+];
+ART.chains = el => {
+  el.innerHTML = `<div data-pic></div><p class="controls-row"><span>1 carbon</span><input type="range" min="0" max="${CHAINS.length - 1}" value="2" aria-label="Carbons in the chain"><span>30</span></p><p class="caption" data-caption></p>`;
+  const pic = el.querySelector('[data-pic]'), slider = el.querySelector('input'), caption = el.querySelector('[data-caption]');
+  const draw = () => {
+    const [n, name, what] = CHAINS[+slider.value];
+    pic.innerHTML = svg(360, 176, chain(n, 180, 88, 340), `${name}: a chain of ${n} carbon atoms`);
+    caption.innerHTML = `<b>${name}, C${n > 1 ? SUB(n) : ''}H${SUB(2 * n + 2)}</b>: ${what}`;
+  };
+  slider.oninput = draw; draw();
+};
+// Diamond and graphite: pure carbon both, joined in two different ways.
+ART.forms = el => {
+  const web = () => {             // each atom joined to four others, in front of or behind it: a 3D web
+    const pts = [];
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) { const back = (i + j) % 2; pts.push([52 + i * 42 + back * 12, 44 + j * 38 - back * 12, back]); }
+    const at = (i, j) => pts[i * 4 + j];
+    let out = '';
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) for (const [a, b] of [[i + 1, j], [i, j + 1]]) if (a < 7 && b < 4) {
+      const [x1, y1] = at(i, j), [x2, y2] = at(a, b);
+      out += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="3"/>`;
+    }
+    const sorted = [...pts].sort((a, b) => b[2] - a[2]);          // the back layer first, so the front one covers it
+    return out + sorted.map(([x, y, back]) => ball(x, y, back ? 8 : 11.5, back ? '#8a8494' : LOOK.C[0], INK, 2)).join('') +
+      text(340, 186, 'small, pale atoms: further back', 11, 700, SOFT, 'end');
+  };
+  const sheets = () => {          // one sheet from above (hexagons), and the stack from the side
+    const R = 17, pts = new Map(), edges = new Set();
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+      const cx = 40 + col * R * 1.732 + (row % 2) * R * .866, cy = 42 + row * R * 1.5;
+      const v = [0, 1, 2, 3, 4, 5].map(q => { const a = Math.PI / 6 + q * Math.PI / 3; return [Math.round(cx + R * Math.cos(a)), Math.round(cy + R * Math.sin(a))]; });
+      v.forEach((p, q) => { pts.set(p.join(), p); edges.add([p.join(), v[(q + 1) % 6].join()].sort().join('|')); });
+    }
+    let out = '';
+    for (const e of edges) { const [a, b] = e.split('|').map(t => t.split(',')); out += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${INK}" stroke-width="2.5"/>`; }
+    for (const [x, y] of pts.values()) out += ball(x, y, 5.5, LOOK.C[0], INK, 1.5);
+    out += text(80, 178, 'one sheet, from above', 12, 700, SOFT);
+    [0, 1, 2].forEach(k => {
+      const y = 50 + k * 42;
+      out += `<g data-sheet="${2 - k}"><line x1="212" y1="${y}" x2="332" y2="${y}" stroke="${INK}" stroke-width="3"/>` +
+        Array.from({ length: 7 }, (_, i) => ball(212 + i * 20, y, 6, LOOK.C[0], INK, 1.5)).join('') + '</g>';
+    });
+    return out + text(272, 178, 'stacked, from the side', 12, 700, SOFT) + text(272, 28, 'the sheets slide', 12, 900, PINK);
+  };
+  const forms = {
+    diamond: ['Diamond', 'Each carbon is joined to four others, in a 3D web. The hardest natural material.', web],
+    graphite: ['Graphite (pencil lead)', 'Each carbon is joined to three others, in flat sheets. The sheets slide over each other, so it is soft and marks paper.', sheets],
+  };
+  let frame = 0;
+  const draw = key => {
+    cancelAnimationFrame(frame);
+    const [name, what, picture] = forms[key];
+    el.innerHTML = svg(360, 190, picture(), name) +
+      `<p class="controls-row">${Object.entries(forms).map(([k, [n]]) => `<button data-form="${k}" class="${k === key ? 'main' : ''}">${n.split(' ')[0]}</button>`).join('')}</p><p class="caption"><b>${name}</b>: ${what}</p>`;
+    el.querySelectorAll('[data-form]').forEach(b => { b.onclick = () => draw(b.dataset.form); });
+    const top = el.querySelector('[data-sheet="2"]');
+    if (top) { const slide = now => { top.setAttribute('transform', `translate(${(Math.sin(now / 700) * 14).toFixed(1)} 0)`); frame = requestAnimationFrame(slide); }; frame = requestAnimationFrame(slide); }
+  };
+  draw('diamond');
+  return () => cancelAnimationFrame(frame);
+};
+
+// ---------- reactions ----------
+// Move things smoothly: calls step(t) with t going from 0 to 1 over ms milliseconds. Returns a stop function.
+function tween(ms, step) {
+  let frame = 0; const start = performance.now();
+  const go = now => { const t = Math.min(1, (now - start) / ms); step(t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2); if (t < 1) frame = requestAnimationFrame(go); };
+  frame = requestAnimationFrame(go);
+  return () => cancelAnimationFrame(frame);
+}
+// 2 H₂ + O₂ → 2 H₂O: the same six atoms, with new partners.
+ART.swap = el => {
+  const atoms = [   // element, before, after
+    ['H', [58, 52], [62, 122]], ['H', [104, 52], [138, 122]], ['H', [58, 140], [222, 122]], ['H', [104, 140], [298, 122]],
+    ['O', [228, 96], [100, 92]], ['O', [284, 96], [260, 92]],
+  ];
+  const before = [[0, 1, 1], [2, 3, 1], [4, 5, 2]], after = [[4, 0, 1], [4, 1, 1], [5, 2, 1], [5, 3, 1]];
+  const bondLines = (list, tag) => list.map(([a, b, n]) => `<g data-${tag}="${a}-${b}">` + (n === 2 ? [-5, 5] : [0]).map(o => `<line data-o="${o}" stroke="${INK}" stroke-width="4"/>`).join('') + '</g>').join('');
+  el.innerHTML = svg(360, 200, bondLines(before, 'old') + bondLines(after, 'new') + atoms.map(([e], i) => `<g data-atom="${i}">${atom(0, 0, e, e === 'H' ? 15 : 19)}</g>`).join('') +
+    text(180, 184, '', 14, 900, INK).replace('<text', '<text data-count'), 'Two hydrogen molecules and an oxygen molecule become two water molecules') +
+    `<p class="controls-row"><button class="main" data-do="react">React</button></p><p class="caption" data-eq>2 H₂ + O₂ → 2 H₂O</p>`;
+  const place = t => {
+    const pos = atoms.map(([, a, b]) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    pos.forEach(([x, y], i) => el.querySelector(`[data-atom="${i}"]`).setAttribute('transform', `translate(${x} ${y})`));
+    for (const [list, tag, show] of [[before, 'old', 1 - t * 3], [after, 'new', t * 3 - 2]]) for (const [a, b] of list) {
+      const g = el.querySelector(`[data-${tag}="${a}-${b}"]`), [x1, y1] = pos[a], [x2, y2] = pos[b], d = Math.hypot(x2 - x1, y2 - y1) || 1;
+      g.setAttribute('opacity', Math.max(0, Math.min(1, show)));
+      g.querySelectorAll('line').forEach(l => { const o = +l.dataset.o, ox = -(y2 - y1) / d * o, oy = (x2 - x1) / d * o;
+        l.setAttribute('x1', x1 + ox); l.setAttribute('y1', y1 + oy); l.setAttribute('x2', x2 + ox); l.setAttribute('y2', y2 + oy); });
+    }
+    el.querySelector('[data-count]').textContent = t === 0 ? 'Before: 4 H and 2 O' : t === 1 ? 'After: still 4 H and 2 O' : '';
+  };
+  let done = false, stop = () => {};
+  el.querySelector('[data-do=react]').onclick = ev => {
+    stop(); done = !done; ev.target.textContent = done ? 'Start again' : 'React';
+    stop = tween(1400, t => place(done ? t : 1 - t));
+  };
+  place(0);
+  return () => stop();
+};
+// A push over the hill: a ball only reaches the lower valley if the push is big enough.
+ART.hill = el => {
+  const ground = x => 112 + 48 / (1 + Math.exp(-(x - 235) / 16)) - 72 * Math.exp(-(((x - 160) / 34) ** 2));   // y of the ground at x
+  const path = Array.from({ length: 81 }, (_, i) => { const x = 10 + i * 4.25; return `${i ? 'L' : 'M'}${x.toFixed(1)} ${ground(x).toFixed(1)}`; }).join(' ');
+  el.innerHTML = svg(360, 200, `<path d="${path} L350 200 L10 200Z" fill="#ffe9a8"/><path d="${path}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` +
+    text(50, 134, 'start', 13, 700, SOFT) + text(160, 22, 'the hump: some bonds must break first', 12, 700, SOFT) + text(300, 184, 'end: lower', 13, 700, SOFT) +
+    `<g data-ball>${ball(0, 0, 11, PINK, INK, 2.5)}</g><text data-out x="300" y="136" ${FONT} font-size="15" font-weight="900" fill="${PROTON}" text-anchor="middle" opacity="0">energy out!</text>`, 'An energy hill with a ball at the start') +
+    `<p class="controls-row"><button data-do="small">Small push</button><button class="main" data-do="big">Big push</button></p><p class="caption" data-caption>The ball is the reaction at the start. Give it a push.</p>`;
+  const B = el.querySelector('[data-ball]'), out = el.querySelector('[data-out]'), caption = el.querySelector('[data-caption]');
+  let x = 50, v = 0, frame = 0, last = 0, over = false;
+  const put = () => B.setAttribute('transform', `translate(${x.toFixed(1)} ${(ground(x) - 12).toFixed(1)})`);
+  const slope = x => (ground(x + .5) - ground(x - .5));
+  const roll = now => {
+    const dt = Math.min(.03, (now - last) / 1000); last = now;
+    for (let k = 0; k < 4; k++) {
+      const h = dt / 4; v += 900 * slope(x) * h / Math.sqrt(1 + slope(x) ** 2); v *= .996; x += v * h;
+      if (x < 20) { x = 20; v = Math.abs(v) * .5; } if (x > 340) { x = 340; v = -Math.abs(v) * .5; }
+    }
+    if (!over && x > 185) { over = true; out.setAttribute('opacity', 1); caption.textContent = 'Over the hump! It rolls down to the lower end, and energy comes out.'; }
+    put();
+    if (Math.abs(v) > 3 || Math.abs(slope(x)) > .05) frame = requestAnimationFrame(roll);
+    else if (!over) caption.textContent = 'Not enough: it rolls back to the start. Nothing happened.';
+  };
+  const push = speed => {
+    cancelAnimationFrame(frame);
+    if (over) { x = 50; over = false; out.setAttribute('opacity', 0); }
+    v = speed; last = performance.now(); caption.textContent = '…';
+    frame = requestAnimationFrame(roll);
+  };
+  el.querySelector('[data-do=small]').onclick = () => push(230);
+  el.querySelector('[data-do=big]').onclick = () => push(440);
+  put();
+  return () => cancelAnimationFrame(frame);
+};
+
+// ---------- energy ----------
+// Breaking a bond takes energy in; making it gives the same energy out.
+ART.bond = el => {
+  const kJ = Rules.BOND_ENERGY['H-H1'];
+  el.innerHTML = svg(360, 170, `<g data-marks></g><line data-bond y1="80" y2="80" stroke="${INK}" stroke-width="6"/><g data-a>${atom(0, 0, 'H', 26)}</g><g data-b>${atom(0, 0, 'H', 26)}</g>` +
+    `<text data-label x="180" y="160" ${FONT} font-size="15" font-weight="900" fill="${INK}" text-anchor="middle"></text>`, 'A hydrogen molecule') +
+    `<p class="controls-row"><button class="main" data-do="go">Break it</button></p><p class="caption">The numbers are for a mole of H–H bonds, about 2 grams of hydrogen.</p>`;
+  const A = el.querySelector('[data-a]'), Bm = el.querySelector('[data-b]'), line = el.querySelector('[data-bond]'), marks = el.querySelector('[data-marks]'), label = el.querySelector('[data-label]');
+  const at = gap => { A.setAttribute('transform', `translate(${180 - gap} 80)`); Bm.setAttribute('transform', `translate(${180 + gap} 80)`); line.setAttribute('x1', 180 - gap); line.setAttribute('x2', 180 + gap); };
+  const arrows = into => [-1, 1].flatMap(side => [-24, 0, 24].map(dy => { const x1 = 180 + side * (into ? 60 : 24), x2 = 180 + side * (into ? 24 : 60), y = 80 + dy;
+    return `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${into ? PINK : '#f08c00'}" stroke-width="4" stroke-linecap="round" marker-end="url(#tip${into ? 'in' : 'out'})"/>`; })).join('');
+  const defs = `<defs>${['in', 'out'].map(k => `<marker id="tip${k}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="${k === 'in' ? PINK : '#f08c00'}"/></marker>`).join('')}</defs>`;
+  let broken = false, stop = () => {};
+  el.querySelector('[data-do=go]').onclick = ev => {
+    stop(); broken = !broken; ev.target.textContent = broken ? 'Join them' : 'Break it';
+    marks.innerHTML = defs + arrows(broken);
+    label.textContent = broken ? `Breaking it takes ${kJ} kJ in` : `Joining gives ${kJ} kJ out`;
+    label.setAttribute('fill', broken ? PINK : '#c46a00');
+    line.setAttribute('opacity', broken ? 0 : 1);
+    stop = tween(broken ? 900 : 350, t => at(broken ? 30 + t * 110 : 140 - t * 110));
+  };
+  at(30);
+  return () => stop();
+};
+// The energy balance of burning methane, a step at a time, with the game's own bond energies.
+ART.balance = el => {
+  const from = { CH4: 1, O2: 2 }, to = { CO2: 1, H2O: 2 }, tin = Rules.sideEnergy(from), tout = Rules.sideEnergy(to), k = 300 / tout;
+  el.innerHTML = svg(360, 196, `<g data-pic></g>`, 'Energy in and out when methane burns') + `<p class="controls-row"><button class="main" data-do="next"></button></p>`;
+  const pic = el.querySelector('[data-pic]'), btn = el.querySelector('[data-do=next]');
+  const labels = ['Break the old bonds', 'Make the new bonds', 'Start again'];
+  let stage = 0, stop = () => {};
+  const bar = (y, w, fill, title, sum) => `<rect x="30" y="${y}" width="${w}" height="30" rx="6" fill="${fill}" stroke="${INK}" stroke-width="2.5"/>` +
+    text(30, y - 8, title, 14, 900, INK, 'start') + text(30, y + 48, sum, 12, 700, SOFT, 'start');
+  const draw = t => {
+    let out = '';
+    if (stage >= 1) out += bar(26, tin * k * (stage === 1 ? t : 1), PINK, `Breaking: ${tin} kJ in`, '4 C–H and 2 O=O bonds');
+    if (stage >= 2) out += bar(110, tout * k * t, '#f5a524', `Making: ${tout} kJ out`, '2 C=O and 4 O–H bonds') +
+      (t === 1 ? `<line x1="${30 + tin * k}" y1="20" x2="${30 + tin * k}" y2="146" stroke="${INK}" stroke-width="2" stroke-dasharray="5 4"/>` +
+        `<rect x="${30 + tin * k}" y="110" width="${(tout - tin) * k}" height="30" fill="${PROTON}" stroke="${INK}" stroke-width="2.5"/>` + text(180, 186, `The extra ${tout - tin} kJ is the heat of the flame`, 14, 900, PROTON) : '');
+    if (stage === 0) out = text(180, 100, 'CH₄ + 2 O₂ → CO₂ + 2 H₂O', 20, 900) + text(180, 130, 'Methane burning, for a mole (16 grams)', 13, 700, SOFT);
+    pic.innerHTML = out;
+  };
+  btn.onclick = () => { stop(); stage = (stage + 1) % 3; btn.textContent = labels[stage]; stop = stage ? tween(900, draw) : (draw(1), () => {}); };
+  btn.textContent = labels[0]; draw(1);
+  return () => stop();
+};
+
 // A small picture for a lesson's card in the chapter list.
 function icon(name) {
   if (name === 'atoms') return svg(160, 80, atom(45, 40, 'C', 24) + atom(85, 40, 'O', 24) + atom(122, 40, 'H', 18), 'Atoms');
   if (name === 'table') return table({ colour: 'family' });
+  if (name === 'chain') return svg(200, 120, chain(3, 100, 60, 150), 'A chain of carbon atoms');
+  if (name === 'hill') return svg(160, 90, `<path d="M8 62 L40 62 C62 62 66 24 80 24 C96 24 100 80 124 80 L152 80" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>` + ball(80, 13, 8, PINK, INK, 2.5), 'An energy hill');
+  if (name === 'bond') return svg(160, 90, `<line x1="58" y1="45" x2="102" y2="45" stroke="${INK}" stroke-width="6"/>` + atom(52, 45, 'H', 22) + atom(108, 45, 'H', 22) +
+    [[80, 10, 80, 20], [80, 70, 80, 80], [132, 20, 140, 12], [28, 70, 20, 78]].map(([a, b, c, d]) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#f08c00" stroke-width="4" stroke-linecap="round"/>`).join(''), 'A bond');
   return svg(120, 120, shellAtom(60, 60, +name, { ring: 24, gap: 17, core: 12 }), 'An atom');
 }
 
