@@ -626,7 +626,9 @@ function finishLevel() {
   const L = LEVELS[level], last = !after({ level });
   $('doneTitle').textContent = L.title;
   $('doneArt').innerHTML = levelArt(L);
-  const heat = game.tube ? ` In the tube, breaking the old bonds took in ${game.taken} kJ and making the new ones gave out ${game.given} kJ: ${game.given - game.taken} kJ more came out than went in.` : '';
+  const net = game.given - game.taken;
+  const balance = net > 0 ? `${net} kJ more came out than went in` : net < 0 ? `${-net} kJ more went in than came out` : 'exactly as much came out as went in';
+  const heat = game.tube ? ` In the tube, breaking the old bonds took in ${game.taken} kJ and making the new ones gave out ${game.given} kJ: ${balance}.` : '';
   $('doneText').textContent = L.learned + heat + (last ? ' That is every level for now.' : '');
   const next = after({ level });
   $('nextBtn').textContent = next ? `Next: ${titleOf(next)}` : 'All chapters';

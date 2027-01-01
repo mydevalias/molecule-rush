@@ -102,9 +102,31 @@ in `game.js`. A level turns them on with `tools`, `tube: true`, `reaction.keepsG
 - `lessonart.js`: the lesson pictures, drawn as SVG, some with a slider or buttons.
 - `elements.js`: the first 18 elements (symbol, name, neutrons) and the colours atoms are drawn in.
 - `molecules.js`: every molecule the game can recognise, with its picture layout and one true fact.
+- `test/`: the tests, see below.
 - `rules.js`: the game mechanics for one level. It is a plain state object changed only by `Rules.step` and `Rules.command`, with no drawing or input.
 - `game.js`: drawing, pointer input, the chapters and course order, and the sheets (home, chapter, lesson, idea, level complete).
 - `sound.js`: synthesised sound effects and music, with no audio files.
 - `style.css`: layout and look.
 
 Progress (finished levels and read lessons) is kept in the browser's `localStorage`.
+
+## Tests
+
+```
+npm test
+```
+
+This needs Node 22 or later and nothing else: the tests load the game's own files with Node's built-in
+test runner, and GitHub runs them on every push.
+
+- `test/engine.test.js`: the rules, one check each: hands, joining, no rings, recognising molecules in any
+  build order, isomers, formulas, extra hands, loosening, the spark, topping up, reactions keeping every
+  atom, the test tube's spark, flame and energy. It also plays thousands of random moves on every level,
+  checking after each one that no atom has too many bonds and no atom is lost, and that a replay of the same
+  moves gives the same game.
+- `test/data.test.js`: every molecule uses exactly its atoms' hands and matches its formula, every level can
+  be built from its atoms, every equation balances and has bond energies, and every lesson has short pages
+  and pictures that exist.
+- `test/levels.test.js`: plays every level to the end on several seeds, as a player would, and the tube
+  levels on a laptop-sized and a phone-sized screen.
+

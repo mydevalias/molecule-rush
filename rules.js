@@ -83,7 +83,8 @@ const goalMet = s => Object.entries(s.goal).every(([key, n]) => (s.made[key] || 
 // making it gives the same amount out.
 const BOND_ENERGY = { 'H-H1': 436, 'O-O1': 146, 'O-O2': 498, 'H-O1': 463, 'C-H1': 413, 'C-C1': 348, 'C-C2': 614, 'C-C3': 839,
   'C-O1': 358, 'C-O2': 799, 'N-N1': 163, 'N-N2': 418, 'N-N3': 945, 'H-N1': 391, 'C-N1': 293,
-  'Cl-H1': 431, 'F-H1': 567, 'Cl-Cl1': 242, 'F-F1': 158, 'C-Cl1': 339, 'C-F1': 485, 'H-S1': 363 };
+  'Cl-H1': 431, 'F-H1': 567, 'Cl-Cl1': 242, 'F-F1': 158, 'C-Cl1': 339, 'C-F1': 485, 'H-S1': 363,
+  'C-N2': 615, 'C-N3': 887, 'C-S1': 272 };   // no C=S: the tables used here do not list one, so no reaction may use it
 const bondEnergy = key => MOLECULES[key].bonds.reduce((t, [i, j, n]) => t + BOND_ENERGY[[MOLECULES[key].atoms[i][0], MOLECULES[key].atoms[j][0]].sort().join('-') + n], 0);
 const sideEnergy = list => Object.entries(list).reduce((t, [key, n]) => t + n * bondEnergy(key), 0);
 // On a tall screen (a phone) the tube is shorter, so the tip below it does not cover the flame.
@@ -350,7 +351,7 @@ function step(s) {
   return events;
 }
 // Brings back atoms used up in finished molecules, one at a time, from the edges. If every atom of an
-// element is stuck in an unfinished molecule, a couple of spare ones come in so the player is never stuck.
+// element is stuck in an unfinished molecule, a spare one comes in (at most two) so the player is never stuck.
 function topUp(s) {
   s.spawnWait -= TICK;
   if (s.spawnWait > 0) return;
@@ -416,5 +417,5 @@ function moveAtoms(s) {
   });
 }
 
-globalThis.Rules = { TICK, HANDS, RADIUS, MOLECULES, create, step, command, resize, findPartner, freeHands, canTighten, groupOf, atomById, bondsOf, census, tally, tubeRect, inTube, sideEnergy };
+globalThis.Rules = { TICK, HANDS, RADIUS, MOLECULES, BOND_ENERGY, KNOWN, signature, formulaOf, create, step, command, resize, findPartner, freeHands, canTighten, groupOf, atomById, bondsOf, census, tally, tubeRect, inTube, sideEnergy };
 }

@@ -1,0 +1,8 @@
+{
+  "name": "molecule-rush",
+  "private": true,
+  "description": "A chemistry learning game. No build step and no dependencies: this file only names the test command.",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

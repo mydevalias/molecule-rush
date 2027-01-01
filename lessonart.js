@@ -244,5 +244,6 @@ function icon(name) {
 globalThis.LessonArt = {
   show(name, el) { el.innerHTML = ''; return (ART[name] || (() => {}))(el) || (() => {}); },
   icon, table,
+  has: name => name in ART,     // for the tests: is there a picture with this name?
 };
 }
