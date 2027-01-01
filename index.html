@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Molecule Rush</title>
+<meta name="claude:search" content="Molecule Rush is a chemistry arcade game played in the browser. Players drag drifting atoms together so that they join hands, and build water, carbon dioxide, methane and other real molecules to fill order cards before the timer ends. Five rounds of three minutes, with cartoon atoms that have eyes and mittens on a bright yellow field. A molecule puzzle, science game and matching game for one player.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hud">
+  <div class="stat"><small id="roundName">Round 1 of 5</small><b id="clock">3:00</b></div>
+  <div class="stat"><small>Score</small><b id="score">0</b></div>
+  <div class="stat" id="comboBox"><small>Streak</small><b id="combo">x1</b></div>
+  <nav>
+    <button id="soundBtn" aria-pressed="true">Sound on</button>
+    <button id="pauseBtn">Pause</button>
+  </nav>
+</header>
+<section id="orders" aria-label="Orders"></section>
+<main id="stage">
+  <canvas id="arena" aria-label="Arena with drifting atoms. Drag one atom onto another to join them."></canvas>
+  <p id="tip" aria-live="polite"></p>
+</main>
+
+<section class="sheet" id="title">
+  <div class="panel">
+    <h1>Molecule Rush</h1>
+    <p class="lead">Atoms have hands, and every hand wants holding. Drag them together to build real molecules before the clock runs out.</p>
+    <ol id="how"></ol>
+    <p class="row">
+      <button class="main" id="playBtn">Play, 15 minutes</button>
+      <button id="resumeBtn" hidden>Continue last game</button>
+      <button id="quickBtn">Quick game, 5 minutes</button>
+      <button id="bookBtn">Molecule book</button>
+    </p>
+    <p id="best"></p>
+  </div>
+</section>
+
+<section class="sheet" id="pause" hidden>
+  <div class="panel small">
+    <h2>Paused</h2>
+    <p>Drag an atom onto another to join hands. Tap a joined atom to hold on with one more hand. Press and hold an atom to make it let go.</p>
+    <p class="row"><button class="main" id="goBtn">Keep playing</button><button id="bookBtn2">Molecule book</button><button id="quitBtn">Leave game</button></p>
+  </div>
+</section>
+
+<section class="sheet" id="result" hidden>
+  <div class="panel">
+    <h2 id="resultTitle"></h2>
+    <div id="stars"></div>
+    <p class="lead" id="resultText"></p>
+    <div id="resultBody"></div>
+    <p class="row"><button class="main" id="nextBtn"></button><button id="homeBtn" hidden>Back to start</button></p>
+  </div>
+</section>
+
+<section class="sheet" id="book" hidden>
+  <div class="panel wide">
+    <h2>Molecule book</h2>
+    <p id="bookText"></p>
+    <div id="bookList"></div>
+    <p class="row"><button class="main" id="closeBook">Close</button></p>
+  </div>
+</section>
+<script src="rules.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
