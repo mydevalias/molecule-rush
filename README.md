@@ -37,13 +37,20 @@ to break them apart, then rebuild the same atoms.
 | 12 | Where the heat of burning comes from | CH₄ + 2 O₂ → CO₂ + 2 H₂O |
 | 13 | Balancing equations | N₂ + 3 H₂ → 2 NH₃ |
 
+## Controls
+
+- **Drag** an atom onto another to join them.
+- **Tap the joined hands** of a bond to add a hand (from level 5 on): single becomes double, then triple.
+- **Press and hold the joined hands** to take one hand off. Hold an atom to pull it free of all its bonds.
+- With a mouse, **right-click** or press **Delete** over a bond or atom to do the same at once.
+
 ## Tools
 
 Some levels give the player a tool. Each one stands for a real idea from the book.
 
-- **Spark** (levels 11–13): drag it onto a molecule, or tap it and then the molecule, to break
-  the molecule apart. It stands for activation energy: breaking bonds always takes energy in.
-  In these levels it is the only way to break bonds.
+- **Spark** (levels 11–13): drag it onto a bond, or tap it and then the bond, to break that bond.
+  It stands for activation energy: breaking a bond always takes energy in. In these levels it is
+  the only way to break bonds.
 
 Tools are listed in `TOOLS` in `game.js`, and a level turns one on with `tools: ['spark']` in `levels.js`.
 

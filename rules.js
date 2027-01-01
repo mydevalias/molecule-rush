@@ -96,8 +96,11 @@ function addMolecule(s, key) {   // a whole molecule, laid out as in its picture
 }
 
 // ---------- what the player does ----------
-// { t:'grab', id, x, y }  { t:'move', x, y }  { t:'drop', join }  { t:'tighten', id, with }  { t:'letgo', id }  { t:'spark', id }
-// In a level with the spark tool, bonds break only with the spark: press and hold does nothing there.
+// { t:'grab', id, x, y }  { t:'move', x, y }  { t:'drop', join }  { t:'tighten', id, with }
+// { t:'loosen', a, b }  take one hand off the bond between atoms a and b
+// { t:'letgo', id }      pull an atom free of all its bonds
+// { t:'spark', a, b }    break the whole bond between atoms a and b
+// In a level with the spark tool, bonds break only with the spark: loosen and letgo do nothing there.
 function command(s, c) {
   const events = [];
   if (s.phase !== 'play') return events;
@@ -132,18 +135,22 @@ function command(s, c) {
       s.bonds = s.bonds.filter(b => b.a !== c.id && b.b !== c.id);
       events.push({ t: 'letgo', x: a.x, y: a.y });
     }
-  } else if (c.t === 'spark' && s.tools.includes('spark')) {   // energy in: the whole molecule breaks apart
-    const ids = groupOf(s, c.id), atoms = s.atoms.filter(a => ids.has(a.id));
-    if (atoms.length > 1) {
-      const bonds = s.bonds.filter(b => ids.has(b.a));
-      const x = atoms.reduce((t, a) => t + a.x, 0) / atoms.length, y = atoms.reduce((t, a) => t + a.y, 0) / atoms.length;
-      s.bonds = s.bonds.filter(b => !ids.has(b.a));
-      for (const a of atoms) {            // the freed atoms fly apart, then slow back to a drift
-        const d = Math.hypot(a.x - x, a.y - y);
-        if (d > 1) { a.vx = (a.x - x) / d * 200; a.vy = (a.y - y) / d * 200; }
-      }
-      if (ids.has(s.hold)) s.hold = null;
-      events.push({ t: 'spark', x, y, key: KNOWN[signature(atoms, bonds)] || null });
+  } else if (c.t === 'loosen' && !s.tools.includes('spark')) {
+    const b = bondBetween(s, c.a, c.b);
+    if (b) {
+      b.n--;
+      if (!b.n) { s.bonds = s.bonds.filter(q => q !== b); pushApart(s, b, 60); }
+      const A = atomById(s, b.a), B = atomById(s, b.b);
+      events.push({ t: 'loosen', n: b.n, x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 });
+    }
+  } else if (c.t === 'spark' && s.tools.includes('spark')) {   // energy in: the bond breaks
+    const b = bondBetween(s, c.a, c.b);
+    if (b) {
+      s.bonds = s.bonds.filter(q => q !== b);
+      pushApart(s, b, 200);
+      if (s.hold !== null && !groupOf(s, s.hold).size) s.hold = null;
+      const A = atomById(s, b.a), B = atomById(s, b.b);
+      events.push({ t: 'spark', n: b.n, els: [A.el, B.el], x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 });
     }
   }
   return events;
@@ -160,6 +167,17 @@ function findPartner(s) {
     if (d < JOIN_REACH && (!best || rank < best.rank)) best = { a, b, rank };
   }
   return best;
+}
+const bondBetween = (s, a, b) => s.bonds.find(q => (q.a === a && q.b === b) || (q.a === b && q.b === a));
+// After a bond breaks, the two pieces drift away from each other so the break is easy to see.
+function pushApart(s, bond, speed) {
+  const A = atomById(s, bond.a), B = atomById(s, bond.b), d = Math.hypot(A.x - B.x, A.y - B.y) || 1;
+  const ux = (A.x - B.x) / d, uy = (A.y - B.y) / d, sideA = groupOf(s, A.id), sideB = groupOf(s, B.id);
+  if (sideA.has(B.id)) return;             // still joined some other way: nothing splits
+  for (const a of s.atoms) {
+    if (sideA.has(a.id)) { a.vx = ux * speed; a.vy = uy * speed; }
+    if (sideB.has(a.id)) { a.vx = -ux * speed; a.vy = -uy * speed; }
+  }
 }
 // The closest atom outside the carried group, if one is within joining reach, or null.
 function nearestOther(s, id) {
@@ -251,5 +269,5 @@ function moveAtoms(s) {
   });
 }
 
-globalThis.Rules = { TICK, HANDS, RADIUS, MOLECULES, create, step, command, resize, findPartner, freeHands, canTighten, groupOf, atomById };
+globalThis.Rules = { TICK, HANDS, RADIUS, MOLECULES, create, step, command, resize, findPartner, freeHands, canTighten, groupOf, atomById, bondsOf };
 }

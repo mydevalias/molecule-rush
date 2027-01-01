@@ -9,7 +9,7 @@ const LOOK = {                 // body colour, shaded side, letter colour
 const ELEMENTS = { H: 'Hydrogen', O: 'Oxygen', N: 'Nitrogen', C: 'Carbon', He: 'Helium' };
 // Tools the player can use in some levels. The text is shown on the level's idea sheet.
 const TOOLS = {
-  spark: { name: 'The spark', text: 'A spark gives a molecule the energy to break its bonds. Breaking a bond always takes energy. The push a reaction needs to get started is called its activation energy.' },
+  spark: { name: 'The spark', text: 'A spark gives a bond the energy to break. Breaking a bond always takes energy. The push a reaction needs to get started is called its activation energy.' },
 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -180,12 +180,25 @@ function draw(now) {
     const a = Rules.atomById(s, hold), f = (now - press.at - 180) / 420;
     if (a && f > 0) { ctx.lineWidth = 7; ctx.strokeStyle = '#e5007d'; ctx.beginPath(); ctx.arc(a.x, a.y, Rules.RADIUS[a.el] + 14, -1.57, -1.57 + Math.min(1, f) * 6.283); ctx.stroke(); }
   }
-  if (spark && spark.carried) {              // the spark being dragged, and the molecule it would hit
-    const a = sparkTarget(spark);
-    if (a) { ctx.setLineDash([9, 8]); ctx.lineWidth = 5; ctx.strokeStyle = '#e5007d'; ctx.beginPath(); ctx.arc(a.x, a.y, Rules.RADIUS[a.el] + 12, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  if (spark && spark.carried) {              // the spark being dragged, and the bond it would break
+    const b = sparkTarget(spark);
+    if (b) markBond(b, '#e5007d', 1, 32);
     drawSpark(spark.x, spark.y, now);
   }
+  if (game && press && press.bond && !press.moved) {       // ring that fills up before a hand comes off
+    const f = (now - press.at - 180) / 420, m = middle(press.bond);
+    if (m && f > 0) { ctx.lineWidth = 7; ctx.strokeStyle = '#e5007d'; ctx.beginPath(); ctx.arc(m.x, m.y, 20, -1.57, -1.57 + Math.min(1, f) * 6.283); ctx.stroke(); }
+  } else if (game && hover && !press && !spark && open === null) {   // show which bond the mouse is over
+    const t = targetAt(hover, false);
+    if (t && t.bond) markBond(t.bond, '#fff', .8);
+  }
   drawEffects(now);
+}
+const middle = bond => { const A = Rules.atomById(game, bond.a), B = Rules.atomById(game, bond.b); return A && B ? { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 } : null; };
+function markBond(bond, color, alpha, r = 18) {
+  const m = middle(bond); if (!m) return;
+  ctx.globalAlpha = alpha; ctx.setLineDash([7, 6]); ctx.lineWidth = 4; ctx.strokeStyle = color;
+  ctx.beginPath(); ctx.arc(m.x, m.y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
 }
 function drawSpark(x, y, now) {
   const spin = calm ? 0 : now / 120;
@@ -225,11 +238,11 @@ function handle(events) {
     if (e.t === 'tighten') { Sound.play('tighten', e.n); add('ring', e, { size: 70 }); }
     if (e.t === 'letgo') { Sound.play('letgo'); add('bits', e, { color: '#e5007d', size: 60 }); }
     if (e.t === 'noble') { Sound.play('miss'); tip('Helium has no hands to hold. Its outer shell is already full.'); }
-    if (e.t === 'full') tip(game.tools.includes('spark') ? 'No free hands there. Use the spark to break a molecule apart first.' : 'No free hands there. Press and hold an atom to pull it free first.');
+    if (e.t === 'full') tip(sparkLevel() ? 'No free hands there. Use the spark to break a bond first.' : 'No free hands there. Press and hold the joined hands of a bond to take one away.');
+    if (e.t === 'loosen') { Sound.play('letgo'); add('bits', e, { color: '#e5007d', size: 40 }); }
     if (e.t === 'spark') {
       Sound.play('spark'); add('bits', e, { color: '#e5007d', size: 110, length: 600 }); add('ring', e, { color: '#e5007d', size: 120, length: 500 });
-      const m = e.key && Rules.MOLECULES[e.key];
-      tip(m ? `The spark broke ${m.name.toLowerCase()} apart. Its atoms are free to find new partners.` : 'The spark broke it apart.');
+      tip(`The spark broke the ${e.els[0]}${['', '–', '=', '≡'][e.n]}${e.els[1]} bond.` + (e.n > 1 ? ` That was ${e.n === 2 ? 'a double' : 'a triple'} bond: every pair of hands let go at once.` : ''));
     }
     if (e.t === 'made') made(e);
     if (e.t === 'done') doneAt = performance.now() + (calm ? 400 : 1100);
@@ -274,32 +287,73 @@ function drawGoals(bump) {
 const where = ev => { const b = canvas.getBoundingClientRect(); return { x: (ev.clientX - b.left) / scale, y: (ev.clientY - b.top) / scale }; };
 const send = c => handle(Rules.command(game, c));
 const live = () => game && open === null && game.phase === 'play';
-canvas.addEventListener('pointerdown', ev => {
-  if (!live() || press || ev.button) return;
-  if (spark && spark.armed) { useSpark(where(ev)); return; }
-  const q = where(ev), touch = ev.pointerType === 'mouse' ? 6 : 16;
-  let hit = null, near = 1e9;
-  for (const a of game.atoms) { const d = Math.hypot(a.x - q.x, a.y - q.y) - Rules.RADIUS[a.el]; if (d < touch && d < near) { near = d; hit = a; } }
-  for (const b of game.bonds) {                      // tapping right on the joined hands adds a hand there
-    const A = Rules.atomById(game, b.a), B = Rules.atomById(game, b.b), d = Math.hypot((A.x + B.x) / 2 - q.x, (A.y + B.y) / 2 - q.y);
-    if (d < 13 && Rules.canTighten(game, b)) { send({ t: 'tighten', id: b.a, with: b.b }); return; }
+// What is under a point: an atom's body wins, then the arms of a bond, then an atom's edge.
+function atomAt(q, slack) {
+  let hit = null, near = slack;
+  for (const a of game.atoms) { const d = Math.hypot(a.x - q.x, a.y - q.y) - Rules.RADIUS[a.el]; if (d < near) { near = d; hit = a; } }
+  return hit;
+}
+function bondAt(q, reach) {
+  let best = null, near = reach;
+  for (const b of game.bonds) {
+    const A = Rules.atomById(game, b.a), B = Rules.atomById(game, b.b), dx = B.x - A.x, dy = B.y - A.y;
+    const t = Math.max(0, Math.min(1, ((q.x - A.x) * dx + (q.y - A.y) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(A.x + dx * t - q.x, A.y + dy * t - q.y);
+    if (d < near) { near = d; best = b; }
   }
-  if (!hit) return;
+  return best;
+}
+function targetAt(q, touch) {
+  const body = atomAt(q, -6);
+  if (body) return { atom: body };
+  const bond = bondAt(q, touch ? 24 : 16);
+  if (bond) return { bond };
+  const edge = atomAt(q, touch ? 16 : 6);
+  return edge ? { atom: edge } : null;
+}
+const sparkLevel = () => game.tools.includes('spark');
+const sparkOnly = () => tip('In this level, bonds break only with the spark.');
+// Take one hand off a bond, or pull an atom free: the same for press and hold, right-click and Delete.
+function breakAt(t) {
+  if (!t) return;
+  if (sparkLevel()) { sparkOnly(); return; }
+  if (t.bond) send({ t: 'loosen', a: t.bond.a, b: t.bond.b });
+  else if (Rules.bondsOf(game, t.atom.id).length) send({ t: 'letgo', id: t.atom.id });
+}
+let hover = null;              // where the mouse is, for Delete and for highlighting the bond under it
+canvas.addEventListener('contextmenu', ev => ev.preventDefault());
+canvas.addEventListener('pointerdown', ev => {
+  if (!live() || press) return;
+  const q = where(ev), touch = ev.pointerType !== 'mouse';
+  if (ev.button === 2) { breakAt(targetAt(q, touch)); return; }
+  if (ev.button) return;
+  if (spark && spark.armed) { useSpark(q); return; }
+  const t = targetAt(q, touch);
+  if (!t) return;
   try { canvas.setPointerCapture(ev.pointerId); } catch {}
+  if (t.bond) {                // tap the joined hands to add a hand, hold them to take one away
+    press = { bond: t.bond, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, at: performance.now(), moved: false };
+    return;
+  }
+  const hit = t.atom;
   // keep the spot where the atom was gripped, so it does not jump
   press = { id: hit.id, pointer: ev.pointerId, x: ev.clientX, y: ev.clientY, dx: hit.x - q.x, dy: hit.y - q.y, at: performance.now(), moved: false };
   canvas.classList.add('hold');
   send({ t: 'grab', id: hit.id, x: hit.x, y: hit.y });
 });
 canvas.addEventListener('pointermove', ev => {
+  if (ev.pointerType === 'mouse') hover = where(ev);
   if (!press || ev.pointerId !== press.pointer || !game) return;
   if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 8) press.moved = true;
+  if (press.bond) { if (press.moved) press = null; return; }      // sliding off a bond cancels it
   if (press.moved) { const q = where(ev); send({ t: 'move', x: Math.max(0, Math.min(game.w, q.x + press.dx)), y: Math.max(0, Math.min(game.h, q.y + press.dy)) }); }
 });
+canvas.addEventListener('pointerleave', () => { hover = null; });
 function lift(ev, cancelled) {
   if (!press || ev.pointerId !== press.pointer) return;
   const p = press; press = null; canvas.classList.remove('hold');
   if (!game) return;
+  if (p.bond) { if (!cancelled && live()) send({ t: 'tighten', id: p.bond.a, with: p.bond.b }); return; }
   const before = game.bonds.length;
   send({ t: 'drop', join: p.moved && !cancelled });
   if (!p.moved && !cancelled && live()) send({ t: 'tighten', id: p.id });
@@ -307,28 +361,28 @@ function lift(ev, cancelled) {
 }
 canvas.addEventListener('pointerup', ev => lift(ev, false));
 canvas.addEventListener('pointercancel', ev => lift(ev, true));
-function checkLongPress(now) {                      // press and hold a joined atom to pull it free
-  if (!press || press.moved || now - press.at < 600 || !game || game.tools.includes('spark')) return;
-  const id = press.id; press = null; canvas.classList.remove('hold');
-  send({ t: 'drop', join: false }); send({ t: 'letgo', id });
+function checkLongPress(now) {                      // press and hold: take a hand off a bond, or pull an atom free
+  if (!press || press.moved || now - press.at < 600 || !game) return;
+  const p = press;
+  if (p.bond) { press = null; breakAt({ bond: p.bond }); return; }
+  if (!Rules.bondsOf(game, p.id).length) return;
+  if (sparkLevel()) { if (!p.told) { p.told = true; sparkOnly(); } return; }
+  press = null; canvas.classList.remove('hold');
+  send({ t: 'drop', join: false }); send({ t: 'letgo', id: p.id });
 }
+addEventListener('keydown', ev => {
+  if ((ev.key === 'Delete' || ev.key === 'Backspace') && live() && hover && !press) { ev.preventDefault(); breakAt(targetAt(hover, false)); }
+});
 
 // ---------- the spark tool ----------
-// Drag it from its button onto a molecule, or tap the button and then tap the molecule.
+// Drag it from its button onto a bond, or tap the button and then tap the bond.
 let spark = null;              // { carried, armed, pointer, x, y } in arena units
 function setSpark(v) { spark = v; $('sparkTool').classList.toggle('armed', !!(v && v.armed)); }
-function sparkTarget(q) {       // the bonded atom under this point, if any
-  let best = null, near = 1e9;
-  for (const a of game.atoms) {
-    const d = Math.hypot(a.x - q.x, a.y - q.y) - Rules.RADIUS[a.el];
-    if (d < 14 && d < near && Rules.groupOf(game, a.id).size > 1) { near = d; best = a; }
-  }
-  return best;
-}
+const sparkTarget = q => bondAt(q, 34);          // the bond the spark would break
 function useSpark(q) {
   setSpark(null);
-  const a = sparkTarget(q);
-  if (a) send({ t: 'spark', id: a.id }); else { Sound.play('miss'); tip('The spark only works on atoms that are joined together.'); }
+  const b = sparkTarget(q);
+  if (b) send({ t: 'spark', a: b.a, b: b.b }); else { Sound.play('miss'); tip('Drop the spark on a bond: the arms between two atoms.'); }
 }
 const sparkBtn = $('sparkTool');
 sparkBtn.addEventListener('pointerdown', ev => {
@@ -345,10 +399,10 @@ sparkBtn.addEventListener('pointermove', ev => {
 sparkBtn.addEventListener('pointerup', ev => {
   if (!spark || spark.pointer !== ev.pointerId) return;
   if (spark.carried) useSpark(spark);
-  else { setSpark({ armed: true }); tip('Now tap a molecule to spark it.'); }
+  else { setSpark({ armed: true }); tip('Now tap a bond to spark it.'); }
 });
 sparkBtn.addEventListener('pointercancel', () => setSpark(null));
-sparkBtn.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && live()) { ev.preventDefault(); setSpark({ armed: true }); tip('Now tap a molecule to spark it.'); } });
+sparkBtn.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && live()) { ev.preventDefault(); setSpark({ armed: true }); tip('Now tap a bond to spark it.'); } });
 
 // ---------- sheets ----------
 function show(id) {
@@ -369,9 +423,13 @@ function showTitle() {
   $('playBtn').textContent = playing ? `Back to level ${level + 1}` : finished.length ? `Play level ${nextLevel() + 1}` : 'Start learning';
   show('title');
 }
+const finePointer = matchMedia('(pointer: fine)').matches;
 function controlsFor(L) {
-  return 'Drag an atom onto another to join them.' + (L.multi ? ' Tap a joined atom to add a hand.' : '') +
-    (L.tools?.includes('spark') ? ' Drag the spark onto a molecule, or tap the spark and then the molecule, to break it apart.' : ' Press and hold a joined atom to pull it free.');
+  if (L.tools?.includes('spark'))
+    return 'Drag an atom onto another to join them.' + (L.multi ? ' Tap the joined hands to add a hand.' : '') + ' Drag the spark onto a bond, or tap the spark and then the bond, to break it.';
+  return 'Drag an atom onto another to join them.' + (L.multi ? ' Tap the joined hands to add a hand.' : '') +
+    ' Press and hold the joined hands to take one away, or hold an atom to pull it free.' +
+    (finePointer ? ' With a mouse, right-click or press Delete instead of holding.' : '');
 }
 function startLevel(i) {
   const L = LEVELS[i], s = shown();
