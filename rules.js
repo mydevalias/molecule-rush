@@ -50,6 +50,25 @@ function formulaOf(atoms) {     // carbon first, then hydrogen, then the rest
   for (const a of atoms) count[a.el] = (count[a.el] || 0) + 1;
   return ['C', 'H', 'N', 'O'].filter(e => count[e]).map(e => e + (count[e] > 1 ? count[e] : '')).join('');
 }
+// Whole known molecules floating in the arena right now, such as { CH4: 1, O2: 2 }.
+function census(s) {
+  const seen = new Set(), count = {};
+  for (const a of s.atoms) if (!seen.has(a.id)) {
+    const ids = groupOf(s, a.id); ids.forEach(id => seen.add(id));
+    const atoms = s.atoms.filter(q => ids.has(q.id));
+    if (atoms.some(q => freeHands(s, q) > 0)) continue;
+    const key = KNOWN[signature(atoms, s.bonds.filter(b => ids.has(b.a)))];
+    if (key) count[key] = (count[key] || 0) + 1;
+  }
+  return count;
+}
+// Every atom in the level, in the arena or in finished products: in a reaction this never changes.
+function tally(s) {
+  const count = {};
+  for (const a of s.atoms) count[a.el] = (count[a.el] || 0) + 1;
+  for (const [key, n] of Object.entries(s.made)) for (const [el] of MOLECULES[key].atoms) count[el] = (count[el] || 0) + n;
+  return count;
+}
 const goalMet = s => Object.entries(s.goal).every(([key, n]) => (s.made[key] || 0) >= n);
 
 // ---------- setting up ----------
@@ -272,5 +291,5 @@ function moveAtoms(s) {
   });
 }
 
-globalThis.Rules = { TICK, HANDS, RADIUS, MOLECULES, create, step, command, resize, findPartner, freeHands, canTighten, groupOf, atomById, bondsOf };
+globalThis.Rules = { TICK, HANDS, RADIUS, MOLECULES, create, step, command, resize, findPartner, freeHands, canTighten, groupOf, atomById, bondsOf, census, tally };
 }

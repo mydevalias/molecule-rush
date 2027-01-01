@@ -233,6 +233,7 @@ function tip(text, seconds = 5) { $('tip').textContent = text; tipUntil = perfor
 function add(kind, e, more) { effects.push({ kind, x: e.x, y: e.y, at: performance.now(), length: 500, size: 50, color: '#fff', ...more }); }
 
 function handle(events) {
+  if (events.some(e => ['join', 'tighten', 'loosen', 'letgo', 'spark'].includes(e.t))) drawEquation();
   for (const e of events) {
     if (e.t === 'grab') Sound.play('grab');
     if (e.t === 'join') { Sound.play('join'); add('ring', e); afterJoin(e.bond); }
@@ -280,8 +281,20 @@ function drawGoals(bump) {
     const dots = Array.from({ length: count }, (_, i) => `<i class="${i < got ? 'on' : ''}"></i>`).join('');
     return `<article class="goal${got >= count ? ' full' : ''}${key === bump ? ' bump' : ''}" data-goal="${key}" aria-label="${m.name}: ${got} of ${count}">${picture(key)}<div><h3>${m.name}</h3><p>${pretty(m.formula)}</p><p class="dots">${dots}</p></div></article>`;
   }).join('');
-  const r = LEVELS[level].reaction;
-  if (r) $('goals').insertAdjacentHTML('afterbegin', `<article class="goal equation"><small>The reaction</small><b>${equation(r)}</b></article>`);
+  if (LEVELS[level].reaction) { $('goals').insertAdjacentHTML('afterbegin', '<article class="goal equation" id="equation"></article>'); drawEquation(); }
+}
+
+// The reaction card: a starting molecule fades once none of it is left whole, a product turns
+// green once enough is built, and the atom count underneath shows nothing is created or lost.
+function drawEquation() {
+  const card = $('equation'), r = LEVELS[level].reaction;
+  if (!card || !r) return;
+  const whole = Rules.census(game), atoms = Rules.tally(game);
+  const term = (key, n, cls) => `<span class="${cls}">${n > 1 ? n + ' ' : ''}${pretty(Rules.MOLECULES[key].formula)}</span>`;
+  const from = Object.entries(r.from).map(([k, n]) => term(k, n, whole[k] ? '' : 'used')).join(' + ');
+  const to = Object.entries(r.to).map(([k, n]) => term(k, n, (game.made[k] || 0) >= n ? 'built' : '')).join(' + ');
+  const count = Object.entries(atoms).map(([el, n]) => `<i>${n} ${el}</i>`).join(' · ');
+  card.innerHTML = `<small>The reaction</small><b>${from} → ${to}</b><small class="atoms">Atoms: ${count}<em>, always the same</em></small>`;
 }
 
 // ---------- pointer ----------

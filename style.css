@@ -27,7 +27,9 @@ sub{font-size:.75em;line-height:0}
 .dots i{width:16px;height:16px;border-radius:50%;border:3px solid var(--ink);background:#fff}
 .dots i.on{background:var(--leaf)}
 .goal.full{background:var(--mint)}
-.goal.equation{display:grid;grid-template-columns:1fr;align-content:center;gap:4px;background:#f3f0f7}.goal.equation small{color:var(--soft);font-weight:700}.goal.equation b{font-size:19px;line-height:1.25}
+.goal.equation{display:grid;grid-template-columns:1fr;align-content:center;gap:3px;background:#f3f0f7}.goal.equation small{color:var(--soft);font-weight:700}.goal.equation b{font-size:19px;line-height:1.25}
+.goal.equation span{transition:opacity .3s,color .3s}.goal.equation .used{opacity:.35;text-decoration:line-through}.goal.equation .built{color:var(--leaf)}
+.goal.equation .atoms{font-weight:500}.goal.equation .atoms i,.goal.equation .atoms em{font-style:normal;white-space:nowrap}
 .goal.bump{animation:bump .45s}
 @keyframes bump{40%{transform:scale(1.06)}}
 
@@ -73,7 +75,7 @@ sub{font-size:.75em;line-height:0}
   #hud{gap:10px;padding:6px 10px 2px}.level b{font-size:17px}#hud button{padding:8px 7px;font-size:13px}#hud nav{gap:4px}#restartBtn{min-width:38px}
   #goals{padding:4px 8px 8px;gap:6px;height:124px}
   .goal{grid-template-columns:minmax(0,1fr);text-align:center;padding:5px 7px;gap:2px}
-  .goal.equation b{font-size:14px}.goal svg{height:54px}.goal h3{font-size:14px}.goal p{font-size:13px}.dots{justify-content:center;margin-top:3px}.dots i{width:13px;height:13px}
+  .goal.equation b{font-size:14px}.goal.equation small{font-size:11px;line-height:1.2}.goal.equation .atoms em{display:none}.goal svg{height:54px}.goal h3{font-size:14px}.goal p{font-size:13px}.dots{justify-content:center;margin-top:3px}.dots i{width:13px;height:13px}
   #levels{grid-template-columns:repeat(2,minmax(0,1fr))}
   #tools{left:8px;bottom:8px}#sparkTool{width:68px;font-size:12px}#sparkTool svg{width:34px;height:34px}
   #stage:has(#tools:not([hidden])) #tip{bottom:auto;top:10px}
