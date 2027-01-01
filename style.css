@@ -14,9 +14,10 @@ sub{font-size:.75em;line-height:0}
 
 /* ---------- top bar and goals ---------- */
 #hud{display:flex;align-items:center;gap:16px;padding:8px 14px 4px;color:#fff}
-.level{flex:1;display:grid;line-height:1.15}.level small{color:#d5cfe2}.level b{font-size:22px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.level{flex:1;display:grid;line-height:1.15}.level small{color:#d5cfe2;white-space:nowrap}.level b{font-size:22px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #hud nav{margin-left:auto;display:flex;gap:8px;flex:none}#hud nav button{white-space:nowrap}
-#hud button{background:#383147;color:#fff;border-color:#383147;font-size:14px;padding:8px 12px}#hud button:hover{background:#51476a}
+#hud button{background:#383147;color:#fff;border-color:#383147;font-size:14px;padding:8px 12px}
+#restartBtn{font-size:20px!important;min-width:44px;padding:6px 10px!important}#hud button:hover{background:#51476a}
 
 #goals{display:flex;justify-content:center;gap:10px;padding:6px 12px 10px;height:112px}
 .goal{flex:0 1 300px;background:var(--paper);border-radius:14px;padding:6px 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:10px;align-items:center;transition:background .3s}
@@ -69,7 +70,7 @@ sub{font-size:.75em;line-height:0}
 #levels button:disabled svg{filter:grayscale(1) opacity(.4)}
 
 @media(max-width:600px){
-  #hud{gap:10px;padding:6px 10px 2px}.level b{font-size:17px}#hud button{padding:8px 9px;font-size:13px}#hud nav{gap:5px}
+  #hud{gap:10px;padding:6px 10px 2px}.level b{font-size:17px}#hud button{padding:8px 7px;font-size:13px}#hud nav{gap:4px}#restartBtn{min-width:38px}
   #goals{padding:4px 8px 8px;gap:6px;height:124px}
   .goal{grid-template-columns:minmax(0,1fr);text-align:center;padding:5px 7px;gap:2px}
   .goal.equation b{font-size:14px}.goal svg{height:54px}.goal h3{font-size:14px}.goal p{font-size:13px}.dots{justify-content:center;margin-top:3px}.dots i{width:13px;height:13px}

@@ -29,6 +29,7 @@ let level = 0;                 // its number in LEVELS
 let demo = null;               // atoms drifting behind the title
 let open = 'title';            // the sheet on top, or null while building
 let started = false;           // the player has closed this level's idea sheet at least once
+let start = null;              // the seed and arena size the current level was created with
 let scale = 1, dpr = 1, tipUntil = 0, doneAt = 0;
 let press = null;              // { id, x, y, at, moved }
 let effects = [];              // short-lived things: rings, flying molecules, words
@@ -431,16 +432,17 @@ function controlsFor(L) {
     ' Press and hold the joined hands to take one away, or hold an atom to pull it free.' +
     (finePointer ? ' With a mouse, right-click or press Delete instead of holding.' : '');
 }
-function startLevel(i) {
+function startLevel(i, again = false) {
   const L = LEVELS[i], s = shown();
-  level = i; started = false; doneAt = 0;
-  game = Rules.create(L, { seed: Date.now() | 0, w: s.w, h: s.h });
+  level = i; started = again; doneAt = 0;
+  if (!again) start = { seed: Date.now() | 0, w: s.w, h: s.h };   // a restart reuses these, so the level starts exactly as before
+  game = Rules.create(L, start);
   arms.clear(); effects = []; tip('', 0);
   $('tools').hidden = !L.tools?.includes('spark');
   $('levelNum').textContent = `Level ${i + 1} of ${LEVELS.length}`;
   $('levelTitle').textContent = L.title;
   drawGoals(null);
-  showIntro();
+  if (again) { show(null); tip('Level restarted: every atom is back where it began.', 3); } else showIntro();
   fit();
 }
 function showIntro() {
@@ -474,6 +476,7 @@ $('levels').addEventListener('click', ev => { const b = ev.target.closest('butto
 $('playBtn').onclick = () => { Sound.start(); if (game && game.phase === 'play') show(started ? null : 'intro'); else startLevel(nextLevel()); };
 $('startBtn').onclick = () => { Sound.start(); show(null); if (!started) tip(LEVELS[level].tip, 12); started = true; };
 $('ideaBtn').onclick = showIntro;
+$('restartBtn').onclick = () => { if (game && game.phase === 'play') startLevel(level, true); };
 $('levelsBtn').onclick = showTitle;
 $('nextBtn').onclick = () => level === LEVELS.length - 1 ? showTitle() : startLevel(level + 1);
 $('allBtn').onclick = showTitle;

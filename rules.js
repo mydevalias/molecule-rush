@@ -227,6 +227,8 @@ function topUp(s) {
 function moveAtoms(s) {
   const held = new Set(s.hold === null ? [] : groupOf(s, s.hold)), group = new Map();
   for (const a of s.atoms) if (!group.has(a.id)) for (const id of groupOf(s, a.id)) group.set(id, a.id);
+  const members = new Map();             // atoms per group: joined atoms drift slower, so a half-built molecule stays put
+  for (const root of group.values()) members.set(root, (members.get(root) || 0) + 1);
 
   const before = s.atoms.map(a => [a.x, a.y]);
   for (const a of s.atoms) {
@@ -263,8 +265,9 @@ function moveAtoms(s) {
     const r = RADIUS[a.el];
     if (a.x < r) { a.x = r; a.vx = Math.abs(a.vx); } else if (a.x > s.w - r) { a.x = s.w - r; a.vx = -Math.abs(a.vx); }
     if (a.y < r) { a.y = r; a.vy = Math.abs(a.vy); } else if (a.y > s.h - r) { a.y = s.h - r; a.vy = -Math.abs(a.vy); }
-    a.vx += (random(s) - .5) * 6; a.vy += (random(s) - .5) * 6;
-    const v = Math.hypot(a.vx, a.vy) || .01, want = Math.min(v + (SPEED - v) * .06, 420);   // settle back to a calm drift
+    const joined = members.get(group.get(a.id)) > 1, drift = joined ? SPEED * .3 : SPEED, jitter = joined ? 2 : 6;
+    a.vx += (random(s) - .5) * jitter; a.vy += (random(s) - .5) * jitter;
+    const v = Math.hypot(a.vx, a.vy) || .01, want = Math.min(v + (drift - v) * .06, 420);   // settle back to a calm drift
     a.vx *= want / v; a.vy *= want / v;
   });
 }

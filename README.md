@@ -43,6 +43,7 @@ to break them apart, then rebuild the same atoms.
 - **Tap the joined hands** of a bond to add a hand (from level 5 on): single becomes double, then triple.
 - **Press and hold the joined hands** to take one hand off. Hold an atom to pull it free of all its bonds.
 - With a mouse, **right-click** or press **Delete** over a bond or atom to do the same at once.
+- **↺** restarts the level with every atom back where it began.
 
 ## Tools
 
