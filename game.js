@@ -5,8 +5,9 @@ const INK = '#1d1926';
 const LOOK = {                 // body colour, shaded side, letter colour
   H: ['#ffffff', '#d9dbe8', INK], O: ['#e3262e', '#b3141f', '#fff'], N: ['#2464d8', '#1747a3', '#fff'],
   C: ['#46404f', '#2c2733', '#fff'], He: ['#7fe0dc', '#4fbdb9', INK],
+  F: ['#bdf06e', '#93c94a', INK], Cl: ['#2fa84f', '#1d7d37', '#fff'], S: ['#fff27a', '#e0c93c', INK],
 };
-const ELEMENTS = { H: 'Hydrogen', O: 'Oxygen', N: 'Nitrogen', C: 'Carbon', He: 'Helium' };
+const ELEMENTS = { H: 'Hydrogen', O: 'Oxygen', N: 'Nitrogen', C: 'Carbon', He: 'Helium', F: 'Fluorine', Cl: 'Chlorine', S: 'Sulfur' };
 // Tools the player can use in some levels. The text is shown on the level's idea sheet.
 const TOOLS = {
   spark: { name: 'The spark', text: 'A spark is a quick kick of energy. Breaking a bond always takes energy. The push a reaction needs to get started is called its activation energy.' },
@@ -42,7 +43,7 @@ const shown = () => game || demo;
 // ---------- pictures of molecules for cards and sheets ----------
 function picture(key) {
   const m = Rules.MOLECULES[key] || { name: ELEMENTS[key], formula: key, atoms: [[key, 0, 0]], bonds: [] };
-  const K = 40, R = { H: 14, O: 18, N: 18, C: 19, He: 16 };
+  const K = 40, R = { H: 14, O: 18, N: 18, C: 19, He: 16, F: 16, Cl: 20, S: 20 };
   const at = m.atoms.map(([el, x, y]) => ({ el, x: x * K, y: y * K }));
   const xs = at.map(a => a.x), ys = at.map(a => a.y), pad = 21;
   const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, h = Math.max(...ys) + pad - y0;
@@ -50,7 +51,7 @@ function picture(key) {
     const A = at[a], B = at[b], d = Math.hypot(B.x - A.x, B.y - A.y), nx = -(B.y - A.y) / d, ny = (B.x - A.x) / d;
     return offsets(n, 9).map(o => `<line x1="${A.x + nx * o}" y1="${A.y + ny * o}" x2="${B.x + nx * o}" y2="${B.y + ny * o}" stroke="${INK}" stroke-width="5"/>`);
   });
-  const balls = at.map(a => `<circle cx="${a.x}" cy="${a.y}" r="${R[a.el]}" fill="${LOOK[a.el][0]}" stroke="${INK}" stroke-width="3"/><text x="${a.x}" y="${a.y + 6}" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="900" font-size="17" fill="${LOOK[a.el][2]}">${a.el}</text>`);
+  const balls = at.map(a => `<circle cx="${a.x}" cy="${a.y}" r="${R[a.el]}" fill="${LOOK[a.el][0]}" stroke="${INK}" stroke-width="3"/><text x="${a.x}" y="${a.y + 6}" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="900" font-size="${a.el.length > 1 ? 15 : 17}" fill="${LOOK[a.el][2]}">${a.el}</text>`);
   return `<svg viewBox="${x0} ${y0} ${w} ${h}" role="img" aria-label="${m.name}, ${m.formula}">${lines.join('')}${balls.join('')}</svg>`;
 }
 const offsets = (n, gap) => n === 1 ? [0] : n === 2 ? [-gap / 2, gap / 2] : [-gap, 0, gap];
@@ -60,7 +61,21 @@ const subscript = formula => formula.replace(/\d/g, d => '₀₁₂₃₄₅₆�
 const side = list => Object.entries(list).map(([key, n]) => (n > 1 ? n + ' ' : '') + pretty(Rules.MOLECULES[key].formula)).join(' + ');
 const equation = r => `${side(r.from)} → ${side(r.to)}`;
 const sidePictures = list => Object.entries(list).map(([key, n]) => `${n > 1 ? `<b>${n}</b>` : ''}${picture(key)}`).join('<i>+</i>');
-const levelArt = L => L.reaction ? `<div class="reaction"><span>${sidePictures(L.reaction.from)}</span><span><i>→</i>${sidePictures(L.reaction.to)}</span></div>` : picture(L.show);
+// The top three rows of the periodic table, leaving out the middle block. The elements in the game are
+// in colour with their number of hands; the columns named in `families` are outlined.
+const TABLE = [['H', '', '', '', '', '', '', 'He'], ['Li', 'Be', 'B', 'C', 'N', 'O', 'F', 'Ne'], ['Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar']];
+function tableArt(families) {
+  const C = 54, cells = TABLE.flatMap((row, y) => row.map((el, x) => {
+    if (!el) return '';
+    const inGame = el in Rules.HANDS, [fill, , ink] = LOOK[el] || ['#ece8f2', '', '#9a93a8'];
+    return `<rect x="${x * C + 3}" y="${y * C + 3}" width="${C - 6}" height="${C - 6}" rx="8" fill="${fill}" stroke="${inGame ? INK : '#cfc8da'}" stroke-width="${inGame ? 2.5 : 1.5}"/>` +
+      `<text x="${x * C + C / 2}" y="${y * C + (inGame ? 27 : 33)}" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="900" font-size="18" fill="${ink}">${el}</text>` +
+      (inGame ? `<text x="${x * C + C / 2}" y="${y * C + 43}" text-anchor="middle" font-family="Rubik,sans-serif" font-weight="700" font-size="9.5" fill="${ink}">${Rules.HANDS[el]} ${Rules.HANDS[el] === 1 ? 'hand' : 'hands'}</text>` : '');
+  }));
+  const rings = families.map(x => `<rect x="${x * C}" y="0" width="${C}" height="${C * 3}" rx="11" fill="none" stroke="#e5007d" stroke-width="3.5"/>`);
+  return `<svg viewBox="-4 -4 ${C * 8 + 8} ${C * 3 + 8}" role="img" aria-label="The first three rows of the periodic table">${cells.join('')}${rings.join('')}</svg>`;
+}
+const levelArt = L => L.art === 'table' ? tableArt(L.families || []) : L.reaction ? `<div class="reaction"><span>${sidePictures(L.reaction.from)}</span><span><i>→</i>${sidePictures(L.reaction.to)}</span></div>` : picture(L.show);
 
 // ---------- arena drawing ----------
 let paper = null;
@@ -352,7 +367,7 @@ function drawGoals(bump) {
   $('goals').innerHTML = Object.entries(game.goal).map(([key, count]) => {
     const m = Rules.MOLECULES[key], got = Math.min(count, game.made[key] || 0);
     const dots = Array.from({ length: count }, (_, i) => `<i class="${i < got ? 'on' : ''}"></i>`).join('');
-    return `<article class="goal${got >= count ? ' full' : ''}${key === bump ? ' bump' : ''}" data-goal="${key}" aria-label="${m.name}: ${got} of ${count}">${picture(key)}<div><h3>${m.name}</h3><p>${pretty(m.formula)}</p><p class="dots">${dots}</p></div></article>`;
+    return `<article class="goal${got >= count ? ' full' : ''}${key === bump ? ' bump' : ''}" data-goal="${key}" aria-label="${m.name}: ${got} of ${count}">${picture(key)}<div><h3${m.name.length > 14 ? ' class="long"' : ''}>${m.name}</h3><p>${pretty(m.formula)}</p><p class="dots">${dots}</p></div></article>`;
   }).join('');
   if (LEVELS[level].reaction) { $('goals').insertAdjacentHTML('afterbegin', '<article class="goal equation" id="equation"></article>'); drawEquation(); }
 }

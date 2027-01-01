@@ -5,8 +5,9 @@
 // Both are deterministic: the random seed lives in the state.
 {
 const TICK = 1 / 60;
-const HANDS = { H: 1, O: 2, N: 3, C: 4, He: 0 };
-const RADIUS = { H: 22, O: 29, N: 29, C: 30, He: 25 };
+// Hands: the bonds an atom makes. Atoms in the same column of the periodic table have the same number.
+const HANDS = { H: 1, O: 2, N: 3, C: 4, He: 0, F: 1, Cl: 1, S: 2 };
+const RADIUS = { H: 22, O: 29, N: 29, C: 30, He: 25, F: 26, Cl: 32, S: 32 };
 const JOIN_REACH = 36;     // extra distance at which a dropped atom still finds a partner
 const SPEED = 24;          // how fast loose atoms drift
 
@@ -45,10 +46,11 @@ const KNOWN = {};
 for (const [key, m] of Object.entries(MOLECULES))
   KNOWN[signature(m.atoms.map(([el], id) => ({ id, el })), m.bonds.map(([a, b, n]) => ({ a, b, n })))] = key;
 
-function formulaOf(atoms) {     // carbon first, then hydrogen, then the rest
+function formulaOf(atoms) {     // carbon first, then hydrogen, then the rest in alphabetical order
   const count = {};
   for (const a of atoms) count[a.el] = (count[a.el] || 0) + 1;
-  return ['C', 'H', 'N', 'O'].filter(e => count[e]).map(e => e + (count[e] > 1 ? count[e] : '')).join('');
+  const order = ['C', 'H', ...Object.keys(count).filter(e => e !== 'C' && e !== 'H').sort()];
+  return order.filter(e => count[e]).map(e => e + (count[e] > 1 ? count[e] : '')).join('');
 }
 // Whole known molecules floating in the arena right now, such as { CH4: 1, O2: 2 }.
 function census(s) {
@@ -80,7 +82,8 @@ const goalMet = s => Object.entries(s.goal).every(([key, n]) => (s.made[key] || 
 // Average bond energies in kJ per mole, from standard tables: breaking a bond takes this much in,
 // making it gives the same amount out.
 const BOND_ENERGY = { 'H-H1': 436, 'O-O1': 146, 'O-O2': 498, 'H-O1': 463, 'C-H1': 413, 'C-C1': 348, 'C-C2': 614, 'C-C3': 839,
-  'C-O1': 358, 'C-O2': 799, 'N-N1': 163, 'N-N2': 418, 'N-N3': 945, 'H-N1': 391, 'C-N1': 293 };
+  'C-O1': 358, 'C-O2': 799, 'N-N1': 163, 'N-N2': 418, 'N-N3': 945, 'H-N1': 391, 'C-N1': 293,
+  'Cl-H1': 431, 'F-H1': 567, 'Cl-Cl1': 242, 'F-F1': 158, 'C-Cl1': 339, 'C-F1': 485, 'H-S1': 363 };
 const bondEnergy = key => MOLECULES[key].bonds.reduce((t, [i, j, n]) => t + BOND_ENERGY[[MOLECULES[key].atoms[i][0], MOLECULES[key].atoms[j][0]].sort().join('-') + n], 0);
 const sideEnergy = list => Object.entries(list).reduce((t, [key, n]) => t + n * bondEnergy(key), 0);
 // On a tall screen (a phone) the tube is shorter, so the tip below it does not cover the flame.

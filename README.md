@@ -37,6 +37,19 @@ to break them apart, then rebuild the same atoms. From level 12 the reactions ha
 | 12 | Where the heat of burning comes from | CH₄ + 2 O₂ → CO₂ + 2 H₂O |
 | 13 | Balancing equations | N₂ + 3 H₂ → 2 NH₃ |
 
+**Element families.** Fluorine (F), chlorine (Cl) and sulfur (S) join the game. The idea sheets
+show the first rows of the periodic table, with each element's hands.
+
+| # | Idea | Build |
+|---|---|---|
+| 14 | Families in columns: same column, same hands | HF, HCl, Cl₂ |
+| 15 | Sulfur is oxygen's sibling | H₂S (like water), CS₂ (like carbon dioxide) |
+| 16 | Halogens can take hydrogen's place | chloroform CHCl₃, Freon CCl₂F₂ |
+| 17 | Reading the table | tetrafluoroethylene C₂F₄, methanethiol CH₄S |
+
+Sulfur can sometimes use more than two hands, as in SO₂. The game leaves that out and keeps
+to the simple rule.
+
 ## Controls
 
 - **Drag** an atom onto another to join them.
