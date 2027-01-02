@@ -444,10 +444,195 @@ ART.balance = el => {
   return () => stop();
 };
 
+// ---------- molecules, drawn from their layouts in molecules.js ----------
+// A molecule { atoms: [[el, x, y]], bonds: [[a, b, n]] } centred on (cx, cy), k pixels per layout unit.
+// Bonds are lines, one per shared pair. ring: an atom index to circle in pink.
+function mol(m, cx, cy, k, { ring = -1, pairs = false } = {}) {
+  const at = m.atoms.map(([el, x, y]) => [el, cx + x * k, cy + y * k]);
+  const size = el => (el === 'H' ? .3 : el === 'Cl' || el === 'S' ? .44 : .4) * k;
+  let out = '';
+  for (const [a, b, n] of m.bonds) {
+    const [, x1, y1] = at[a], [, x2, y2] = at[b], d = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / d, ny = (x2 - x1) / d;
+    for (let i = 0; i < n; i++) {
+      const o = (i - (n - 1) / 2) * k * .16;
+      out += `<line x1="${x1 + nx * o}" y1="${y1 + ny * o}" x2="${x2 + nx * o}" y2="${y2 + ny * o}" stroke="${INK}" stroke-width="${Math.max(2, k * .08)}"/>`;
+      if (pairs) { const mx = (x1 + x2) / 2 + nx * o, my = (y1 + y2) / 2 + ny * o; out += [-1, 1].map(q => ball(mx + (x2 - x1) / d * q * 5, my + (y2 - y1) / d * q * 5, 3.6, ELECTRON, INK, 1)).join(''); }
+    }
+  }
+  at.forEach(([el, x, y], i) => { if (i === ring) out += `<circle cx="${x}" cy="${y}" r="${size(el) + 7}" fill="none" stroke="${PINK}" stroke-width="4"/>`; out += atom(x, y, el, size(el)); });
+  return out;
+}
+const MOL = key => globalThis.MOLECULES[key];
+// Buttons that pick one of several options: returns the HTML; wire them with pick(el, draw).
+const choices = (list, on) => `<p class="controls-row">${list.map(([k, label]) => `<button data-pick="${k}" class="${k === on ? 'main' : ''}">${label}</button>`).join('')}</p>`;
+const pick = (el, draw) => el.querySelectorAll('[data-pick]').forEach(b => { b.onclick = () => draw(b.dataset.pick); });
+
+// A formula is a recipe: tap one and see what it counts.
+ART.formula = el => {
+  const keys = ['H2O', 'CO2', 'CH4', 'NH3'];
+  const draw = key => {
+    const m = MOL(key), count = {};
+    for (const [e] of m.atoms) count[e] = (count[e] || 0) + 1;
+    const rows = Object.entries(count).map(([e, n], i) => { const y = 46 + i * 44, name = E.find(([s]) => s === e)[1].toLowerCase();
+      return atom(214, y, e, 15) + text(238, y + 6, `${n} ${name}`, 17, 900, INK, 'start'); }).join('');
+    el.innerHTML = svg(360, 200, text(100, 62, formula(m.formula), 44, 900) + mol(m, 100, 138, 30) + rows, `${m.name}, ${m.formula}`) +
+      choices(keys.map(k => [k, MOL(k).formula.replace(/(\d+)/g, '<sub>$1</sub>')]), key) +
+      `<p class="caption"><b>${m.name}</b>: ${Object.entries(count).map(([e, n]) => `${n} ${e}`).join(' and ')}. A small number counts the atom before it; no number means one.</p>`;
+    pick(el, draw);
+  };
+  draw('H2O');
+};
+
+// Sharing more than one pair: two oxygens share one pair, then two.
+ART.pairs = el => {
+  const steps = [
+    ['Share a pair', 'Two oxygen atoms, each with 2 hands: 2 empty seats in the outer shell.'],
+    ['Share a second pair', 'One shared pair: a single bond. Each oxygen still has 1 hand free.'],
+    ['Start again', 'Two shared pairs: a double bond, O=O. Both outer shells are full.'],
+  ];
+  let stage = 0;
+  const draw = () => {
+    const gap = [130, 92, 92][stage], xa = 180 - gap / 2 - 30, xb = 180 + gap / 2 + 30, y = 92;
+    const hand = (x, y, dir, a) => { const hx = x + dir * Math.cos(a) * 44, hy = y + Math.sin(a) * 44;
+      return `<line x1="${x + dir * Math.cos(a) * 28}" y1="${y + Math.sin(a) * 28}" x2="${hx}" y2="${hy}" stroke="${PINK}" stroke-width="4" stroke-linecap="round"/>` + `<circle cx="${hx}" cy="${hy}" r="7" fill="#fff" stroke="${PINK}" stroke-width="3" stroke-dasharray="3 2"/>`; };
+    let out = '';
+    const shared = stage;                          // pairs shared so far
+    for (let i = 0; i < shared; i++) {
+      const o = (i - (shared - 1) / 2) * 16;
+      out += `<line x1="${xa}" y1="${y + o}" x2="${xb}" y2="${y + o}" stroke="${INK}" stroke-width="4"/>` + [-6, 6].map(q => ball(180 + q, y + o, 4.5, ELECTRON, INK, 1.2)).join('');
+    }
+    const free = [[-.55, .55], [.6], []][stage];
+    for (const a of free) out += hand(xa, y, 1, a) + hand(xb, y, -1, a);
+    out += atom(xa, y, 'O', 30) + atom(xb, y, 'O', 30);
+    out += text(180, 178, stage === 2 ? 'O=O: both full' : `${free.length} free hand${free.length > 1 ? 's' : ''} each`, 16, 900, stage === 2 ? '#1f8a4c' : PINK);
+    el.innerHTML = svg(360, 196, out, steps[stage][1]) + `<p class="controls-row"><button class="main" data-do="next">${steps[stage][0]}</button></p><p class="caption">${steps[stage][1]} Each blue pair is two shared electrons.</p>`;
+    el.querySelector('[data-do=next]').onclick = () => { stage = (stage + 1) % 3; draw(); };
+  };
+  draw();
+};
+
+// Stronger with every pair: single, double and triple bond energies from the game's own table.
+ART.strength = el => {
+  const draw = e => {
+    const rows = [1, 2, 3].map(n => [n, Rules.BOND_ENERGY[`${e}-${e}${n}`]]), top = Math.max(...rows.map(([, v]) => v));
+    const out = rows.map(([n, v], i) => {
+      const y = 40 + i * 52, lines = Array.from({ length: n }, (_, q) => { const o = (q - (n - 1) / 2) * 7; return `<line x1="40" y1="${y + o}" x2="86" y2="${y + o}" stroke="${INK}" stroke-width="3.5"/>`; }).join('');
+      return lines + atom(36, y, e, 15) + atom(90, y, e, 15) + `<rect x="122" y="${y - 13}" width="${v / top * 170}" height="26" rx="6" fill="${[ELECTRON, '#f5a524', PINK][i]}" stroke="${INK}" stroke-width="2.5"/>` +
+        text(128 + v / top * 170, y + 6, `${v} kJ`, 15, 900, INK, 'start');
+    }).join('');
+    el.innerHTML = svg(360, 176, out + text(180, 172, 'energy to break a mole of these bonds', 13, 700, SOFT), `Single, double and triple bonds between ${e} atoms`) + choices([['N', 'Nitrogen'], ['C', 'Carbon']], e);
+    pick(el, draw);
+  };
+  draw('N');
+};
+
+// One formula, two molecules: ethanol and dimethyl ether, with a thermometer.
+ART.isomers = el => {
+  const info = {
+    C2H6O: ['Ethanol', 78, 'a liquid'],
+    CH3OCH3: ['Dimethyl ether', -24, 'a gas'],
+  };
+  const draw = key => {
+    const [name, boils, state] = info[key], o = MOL(key).atoms.findIndex(([e]) => e === 'O'), y = t => 170 - (t + 40) / 140 * 150;
+    const thermo = `<rect x="282" y="16" width="16" height="160" rx="8" fill="#fff" stroke="${INK}" stroke-width="2.5"/>` +
+      `<line x1="270" y1="${y(20)}" x2="310" y2="${y(20)}" stroke="${SOFT}" stroke-width="2" stroke-dasharray="4 3"/>` + text(314, y(20) + 4, 'room', 12.5, 700, SOFT, 'start') +
+      `<rect x="286" y="${y(boils)}" width="8" height="${172 - y(boils)}" rx="4" fill="${PROTON}"/>` + text(276, y(boils) + 5, `boils at ${String(boils).replace('-', '−')} °C`, 13, 900, PROTON, 'end');
+    el.innerHTML = svg(360, 190, mol(MOL(key), 116, 90, 40, { ring: o }) + thermo, `${name}, with its boiling point`) +
+      choices(Object.entries(info).map(([k, [n]]) => [k, n]), key) +
+      `<p class="caption"><b>${name}, C<sub>2</sub>H<sub>6</sub>O</b>: boils at ${String(boils).replace('-', '−')} °C, so at room temperature it is ${state}.</p>`;
+    pick(el, draw);
+  };
+  draw('C2H6O');
+};
+
+// Bonds between carbons: each extra bond uses up two hands that held hydrogen.
+ART.ccbonds = el => {
+  const info = { C2H6: ['Single', 'Ethane', 'a single bond and 6 hydrogens'], C2H4: ['Double', 'Ethylene', 'a double bond and 4 hydrogens'], C2H2: ['Triple', 'Acetylene', 'a triple bond and only 2 hydrogens'] };
+  const draw = key => {
+    const [, name, what] = info[key];
+    el.innerHTML = svg(360, 170, mol(MOL(key), 180, 85, 56), `${name}: ${what}`) + choices(Object.entries(info).map(([k, [b]]) => [k, b]), key) +
+      `<p class="caption"><b>${name}, ${MOL(key).formula.replace(/(\d+)/g, '<sub>$1</sub>')}</b>: ${what}. Each carbon still uses all 4 hands.</p>`;
+    pick(el, draw);
+  };
+  draw('C2H6');
+};
+
+// The atoms of life, and Wöhler's urea: made by a body and made in a lab, the same molecule.
+ART.life = el => {
+  const four = ['C', 'H', 'O', 'N'].map((e, i) => { const x = 60 + i * 80; return atom(x, 34, e, 19) + text(x, 72, E.find(([s]) => s === e)[1], 13, 900); }).join('');
+  el.innerHTML = svg(360, 210, four + mol(MOL('CH4N2O'), 88, 140, 30) + mol(MOL('CH4N2O'), 272, 140, 30) + text(180, 150, '=', 34, 900) +
+    text(88, 204, 'urea made by a body', 13, 700, SOFT) + text(272, 204, 'urea made in a lab, 1828', 13, 700, SOFT), 'Carbon, hydrogen, oxygen and nitrogen, and two identical urea molecules');
+};
+
+// Balancing an equation: change the big numbers until both sides have the same atoms.
+ART.balancer = el => {
+  const n = { N2: 1, H2: 1, NH3: 1 };
+  const draw = () => {
+    const left = { N: 2 * n.N2, H: 2 * n.H2 }, right = { N: n.NH3, H: 3 * n.NH3 }, ok = left.N === right.N && left.H === right.H;
+    const big = k => `<tspan fill="${PINK}">${n[k]}</tspan>`;
+    const eq = text(180, 44, `${big('N2')} ${formula('N2')} + ${big('H2')} ${formula('H2')} → ${big('NH3')} ${formula('NH3')}`, 26, 900);
+    const tally = (x, side, title) => text(x, 88, title, 13, 700, SOFT) + ['N', 'H'].map((e, i) => {
+      const same = left[e] === right[e];
+      return text(x, 116 + i * 28, `${side[e]} ${e}`, 20, 900, same ? '#1f8a4c' : PROTON);
+    }).join('');
+    el.innerHTML = svg(360, 180, eq + tally(95, left, 'left side') + tally(265, right, 'right side') + text(180, 130, ok ? '=' : '≠', 30, 900, ok ? '#1f8a4c' : PROTON) +
+      text(180, 174, ok ? 'Balanced: the same atoms on both sides.' : 'Not balanced yet.', 15, 900, ok ? '#1f8a4c' : INK), 'An equation to balance') +
+      `<p class="controls-row stepper">${Object.keys(n).map(k => `<span><button data-k="${k}" data-d="-1" aria-label="One fewer ${k}" ${n[k] < 2 ? 'disabled' : ''}>−</button><b>${k.replace(/(\d+)/g, '<sub>$1</sub>')}</b><button data-k="${k}" data-d="1" aria-label="One more ${k}" ${n[k] > 5 ? 'disabled' : ''}>+</button></span>`).join('')}</p>`;
+    el.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { n[b.dataset.k] += +b.dataset.d; draw(); }; });
+  };
+  draw();
+};
+
+// Same column, same hands: oxygen and sulfur, and the look-alike molecules they make.
+ART.siblings = el => {
+  const side = (x, z, key, what) => shellAtom(x, 66, z, { ring: 22, gap: 17, hands: true, core: 12 }) +
+    text(x, 142, `${E[z - 1][1]}: ${shellsOf(z).join(', ')}`, 14, 900) + mol(MOL(key), x, 180, 24) + text(x, 222, what, 13, 700, SOFT);
+  el.innerHTML = svg(360, 232, side(95, 8, 'H2O', 'water: a liquid') + side(265, 16, 'H2S', 'hydrogen sulfide: a smelly gas'), 'Oxygen and sulfur, each with 6 outer electrons and 2 hands');
+};
+
+// Swapping a hand: chlorine takes hydrogen's place in methane, one at a time.
+ART.replace = el => {
+  const names = [['Methane', 'CH4'], ['Chloromethane', 'CH3Cl'], ['Dichloromethane', 'CH2Cl2'], ['Chloroform', 'CHCl3'], ['Tetrachloromethane', 'CCl4']];
+  el.innerHTML = `<div data-pic></div><p class="controls-row"><span>0 Cl</span><input type="range" min="0" max="4" value="0" aria-label="Chlorines in place of hydrogens"><span>4 Cl</span></p><p class="caption" data-caption></p>`;
+  const pic = el.querySelector('[data-pic]'), slider = el.querySelector('input'), caption = el.querySelector('[data-caption]'), order = [1, 4, 2, 3];
+  const draw = () => {
+    const k = +slider.value, m = { atoms: MOL('CH4').atoms.map(a => [...a]), bonds: MOL('CH4').bonds };
+    for (const i of order.slice(0, k)) m.atoms[i][0] = 'Cl';
+    const [name, f] = names[k];
+    pic.innerHTML = svg(360, 170, mol(m, 180, 85, 64), `${name}, ${f}`);
+    caption.innerHTML = `<b>${name}, ${f.replace(/(\d+)/g, '<sub>$1</sub>')}</b>: ${4 - k} hydrogen${4 - k === 1 ? '' : 's'} and ${k} chlorine${k === 1 ? '' : 's'}. Carbon still has 4 partners.`;
+  };
+  slider.oninput = draw; draw();
+};
+
+// The table gives the hands: tap a column.
+ART.predict = el => {
+  const say = (sym, x) => {
+    if (sym === 'H') return '<b>Hydrogen</b>: 1 outer electron, and its only shell holds 2. So it needs 1 more: <b>1 hand</b>.';
+    if (x === 0) return '<b>Lithium and sodium</b> are metals. They give their outer electron away instead of sharing it. That is for a later chapter.';
+    if (x < 3) return '<b>These columns</b> do not follow the simple rule. Leave them for later.';
+    if (x === 7) return '<b>Noble gases</b>: the outer shell is already full, so <b>0 hands</b>.';
+    const outer = x + 1, hands = 8 - outer;
+    return `<b>Column of ${GRID[1][x]} and ${GRID[2][x]}</b>: ${outer} outer electrons, so 8 − ${outer} = <b>${hands} hand${hands > 1 ? 's' : ''}</b>.`;
+  };
+  let z = 6;
+  const draw = () => {
+    const sym = E[z - 1][0], x = GRID.map(r => r.indexOf(sym)).find(i => i >= 0);
+    el.innerHTML = table({ colour: 'plain', outline: [x], pick: z }) + `<p class="caption">${say(sym, x)}</p>`;
+    el.querySelector('svg').onclick = ev => { const g = ev.target.closest('[data-z]'); if (g) { z = +g.dataset.z; draw(); } };
+  };
+  draw();
+};
+
 // A small picture for a lesson's card in the chapter list.
 function icon(name) {
   if (name === 'atoms') return svg(160, 80, atom(45, 40, 'C', 24) + atom(85, 40, 'O', 24) + atom(122, 40, 'H', 18), 'Atoms');
   if (name === 'table') return table({ colour: 'family' });
+  if (globalThis.MOLECULES[name]) {
+    const m = MOL(name), xs = m.atoms.map(([, x]) => x), ys = m.atoms.map(([, , y]) => y), k = 34;
+    const w = (Math.max(...xs) - Math.min(...xs) + 1.2) * k, h = (Math.max(...ys) - Math.min(...ys) + 1.2) * k;
+    return svg(Math.max(w, 2 * h), h, mol(m, Math.max(w, 2 * h) / 2 - (Math.max(...xs) + Math.min(...xs)) / 2 * k, h / 2 - (Math.max(...ys) + Math.min(...ys)) / 2 * k, k), m.name);
+  }
   if (name === 'chain') return svg(200, 120, chain(3, 100, 60, 150), 'A chain of carbon atoms');
   if (name === 'hill') return svg(160, 90, `<path d="M8 62 L40 62 C62 62 66 24 80 24 C96 24 100 80 124 80 L152 80" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>` + ball(80, 13, 8, PINK, INK, 2.5), 'An energy hill');
   if (name === 'bond') return svg(160, 90, `<line x1="58" y1="45" x2="102" y2="45" stroke="${INK}" stroke-width="6"/>` + atom(52, 45, 'H', 22) + atom(108, 45, 'H', 22) +

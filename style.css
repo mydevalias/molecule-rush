@@ -93,6 +93,7 @@ sub{font-size:.75em;line-height:0}
 .controls-row input{flex:1;max-width:260px;accent-color:var(--pink);height:28px}
 .controls-row button:disabled{opacity:.4;cursor:default}
 .caption{text-align:center;font-size:15px}
+.stepper{flex-wrap:wrap;gap:8px 16px}.stepper span{display:flex;align-items:center;gap:6px;color:var(--ink)}.stepper button{min-width:42px;padding:6px 10px;font-size:20px}
 .legend{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 8px;font-size:14px;font-weight:700}
 .legend i{width:16px;height:16px;border-radius:5px;border:2px solid var(--ink);margin-left:8px}
 .tapped{display:flex;align-items:center;gap:12px;background:#fff;border-radius:12px;padding:6px 12px}.lessonArt .tapped svg{width:96px;height:96px;flex:none}.tapped p{font-size:15px}

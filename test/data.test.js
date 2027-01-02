@@ -86,10 +86,26 @@ test('lessons: each sits before a real level, with pages of the right length and
     assert.ok(icon.startsWith('<svg') && !icon.includes('NaN'), `${L.id}: icon ${L.icon}`);
     for (const p of L.pages) {
       assert.ok(p.title, `${L.id}: a page without a title`);
+      for (const t of [p.text, p.more, p.try || '']) assert.equal((t.match(/\*\*/g) || []).length % 2, 0, `${L.id} "${p.title}": a ** is not closed`);
+      const length = t => (t || '').replace(/\*\*/g, '').length;
       assert.ok(LessonArt.has(p.art), `${L.id}: no picture called ${p.art}`);
-      assert.ok(p.text && p.text.length <= 220, `${L.id} "${p.title}": the main text is ${p.text.length} characters, keep it under 220`);
-      assert.ok(p.more && p.more.length <= 420, `${L.id} "${p.title}": the explanation is ${p.more ? p.more.length : 0} characters, keep it between 1 and 420`);
-      if (p.try) assert.ok(p.try.length <= 100, `${L.id} "${p.title}": "try this" is ${p.try.length} characters, keep it under 100`);
+      assert.ok(p.text && length(p.text) <= 220, `${L.id} "${p.title}": the main text is ${length(p.text)} characters, keep it under 220`);
+      assert.ok(p.more && length(p.more) <= 420, `${L.id} "${p.title}": the explanation is ${length(p.more)} characters, keep it between 1 and 420`);
+      if (p.try) assert.ok(length(p.try) <= 100, `${L.id} "${p.title}": "try this" is ${length(p.try)} characters, keep it under 100`);
     }
   }
 });
+
+test('lessons: every level has a presentation just before it', () => {
+  LEVELS.forEach((L, i) => assert.ok(LESSONS.some(x => x.before === i), `level ${i + 1} "${L.title}" has no lesson before it`));
+});
+
+test('levels: every ** in the level texts is closed', () => {
+  for (const L of LEVELS) for (const f of ['idea', 'how', 'learned']) assert.equal((L[f].match(/\*\*/g) || []).length % 2, 0, `${L.title}: a ** in ${f} is not closed`);
+});
+
+test('lessons: no lesson or lesson page has the same title as a level', () => {
+  const levels = new Set(LEVELS.map(L => L.title));
+  for (const L of LESSONS) for (const t of [L.title, ...L.pages.map(p => p.title)]) assert.ok(!levels.has(t), `lesson ${L.id}: "${t}" is also a level's title`);
+});
+

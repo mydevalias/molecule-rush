@@ -377,7 +377,7 @@ function drawGoals(bump) {
   if (LEVELS[level].reaction) { $('goals').insertAdjacentHTML('afterbegin', '<article class="goal equation" id="equation"></article>'); drawEquation(); }
   const task = document.createElement('article');        // shown only in the side column of a wide screen
   task.className = 'goal task-card'; task.innerHTML = '<small>Your task</small><p></p>';
-  task.querySelector('p').textContent = LEVELS[level].how;
+  words(task.querySelector('p'), LEVELS[level].how);
   $('goals').prepend(task);
 }
 
@@ -562,6 +562,17 @@ function showChapter(n) {
   show('chapter');
 }
 
+// ---------- text with **key words** in bold ----------
+// Bond names such as O–H never break across lines, and **word** is shown in bold. Built from text nodes, never as HTML.
+function pieces(t) {
+  return t.replace(/([A-Z][a-z]?)([–=≡])([A-Z])/g, '$1\u2060$2\u2060$3').split(/\*\*(.+?)\*\*/).map((part, i) => {
+    if (!(i % 2)) return document.createTextNode(part);
+    const b = document.createElement('b'); b.textContent = part; return b;
+  });
+}
+const words = (el, t) => el.replaceChildren(...pieces(t));
+const plain = t => t.replace(/\*\*/g, '');
+
 // ---------- a lesson: a few pages, each a picture and a short text beside it ----------
 let lesson = null, page = 0, stopArt = () => {};
 function showLesson(L, at = 0) {
@@ -570,11 +581,10 @@ function showLesson(L, at = 0) {
   const p = L.pages[page], last = page === L.pages.length - 1, next = after({ lesson: L });
   $('lessonNum').textContent = `Lesson · ${L.title} · ${page + 1} of ${L.pages.length}`;
   $('lessonTitle').textContent = p.title;
-  const keep = t => t.replace(/([A-Z][a-z]?)([–=≡])([A-Z])/g, '$1\u2060$2\u2060$3');   // never break a bond name such as O–H across lines
-  $('lessonText').textContent = keep(p.text);
-  $('lessonMore').textContent = keep(p.more || '');
+  words($('lessonText'), p.text);
+  words($('lessonMore'), p.more || '');
   const tip = document.createElement('b'); tip.textContent = 'Try this:';
-  $('lessonTry').replaceChildren(...(p.try ? [tip, ' ' + keep(p.try)] : []));
+  $('lessonTry').replaceChildren(...(p.try ? [tip, ' ', ...pieces(p.try)] : []));
   $('lessonTry').hidden = !p.try;
   stopArt = LessonArt.show(p.art, $('lessonArt'));
   $('lessonNext').textContent = !last ? 'Next' : next ? `Next: ${titleOf(next)}` : 'All chapters';
@@ -623,8 +633,8 @@ function showIntro() {
   $('introNum').textContent = `Level ${level + 1} of ${LEVELS.length}`;
   $('introTitle').textContent = L.title;
   $('introArt').innerHTML = levelArt(L);
-  $('introIdea').textContent = L.idea;
-  $('introHow').textContent = L.how;
+  words($('introIdea'), L.idea);
+  words($('introHow'), L.how);
   $('introControls').textContent = controlsFor(L);
   const tools = (L.tools || []).map(t => TOOLS[t]);
   $('introTool').hidden = !tools.length;
@@ -641,7 +651,7 @@ function finishLevel() {
   const net = game.given - game.taken;
   const balance = net > 0 ? `${net} kJ more came out than went in` : net < 0 ? `${-net} kJ more went in than came out` : 'exactly as much came out as went in';
   const heat = game.tube ? ` In the tube, breaking the old bonds took in ${game.taken} kJ and making the new ones gave out ${game.given} kJ: ${balance}.` : '';
-  $('doneText').textContent = L.learned + heat + (last ? ' That is every level for now.' : '');
+  words($('doneText'), L.learned + heat + (last ? ' That is every level for now.' : ''));
   const next = after({ level });
   $('nextBtn').textContent = next ? `Next: ${titleOf(next)}` : 'All chapters';
   tip('', 0);

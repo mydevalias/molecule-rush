@@ -8,21 +8,31 @@ Open `index.html` in a browser. There is no build step and nothing to install.
 
 ## Chapters and lessons
 
-The home screen shows four chapters. Each chapter holds its levels and short picture lessons
-from the book. A lesson is 2–4 pages. Each page has a picture, most of which can be played with, and
-beside it a short main idea, a few sentences that explain it, and a “Try this” line for the picture. On
-wide screens the words sit to the right of the picture; on phones they go under it. Each lesson sits just
-before the level it prepares for:
+The home screen shows four chapters. The course always goes **a short presentation, then a game**:
+every level has a picture lesson just before it. A lesson is 1–4 pages. Each page has a picture, most of
+which can be played with, and beside it a short main idea with its key words in bold, a few short sentences
+that explain it, and a “Try this” line for the picture. On wide screens the words sit on the left and the
+picture on the right; on phones the picture goes on top. The level's idea sheet uses the same layout.
 
 | Lesson | Comes before | Pictures |
 |---|---|---|
 | Everything is atoms | level 1 | zoom into chocolate, the elements and your body, a full stop of atoms, a hot–cold slider |
+| Reading a formula | level 2 | tap a formula to count its atoms |
 | Inside the atom | level 3 | the three particles, an atom you build one proton at a time, a stadium and a pea, clouds not planets |
 | Electron shells | level 4 | a slider filling seats 2, 8, 8, full noble gas shells, empty seats as hands |
+| Sharing two pairs | level 5 | two oxygens sharing one pair, then two |
+| The strongest bonds | level 6 | single, double and triple bond energies for nitrogen and carbon |
 | Carbon’s superpower | level 7 | a slider growing a chain from methane to candle wax, diamond and graphite |
+| Isomers | level 8 | ethanol and dimethyl ether, with their boiling points |
+| Carbon’s double bonds | level 9 | ethane, ethylene and acetylene, counting the hydrogens |
+| The atoms of life | level 10 | the four elements of life, and urea from a body and from a lab |
 | What a reaction is | level 11 | atoms swapping partners with a count before and after, a ball pushed over an energy hill |
 | Energy in bonds | level 12 | break and join a bond, the energy balance of burning methane step by step |
+| Counting atoms | level 13 | an equation you balance with + and − buttons |
 | The periodic table | level 14 | rows and families, an element you tap, three families |
+| Oxygen and sulfur | level 15 | the shells of oxygen and sulfur, water and hydrogen sulfide |
+| Swapping hands | level 16 | a slider swapping methane's hydrogens for chlorines |
+| Hands from the table | level 17 | tap a column to see how many hands it gives |
 
 Lessons are in `lessons.js`, their pictures in `lessonart.js`.
 
@@ -130,8 +140,8 @@ test runner, and GitHub runs them on every push.
   checking after each one that no atom has too many bonds and no atom is lost, and that a replay of the same
   moves gives the same game.
 - `test/data.test.js`: every molecule uses exactly its atoms' hands and matches its formula, every level can
-  be built from its atoms, every equation balances and has bond energies, and every lesson has short pages
-  and pictures that exist.
+  be built from its atoms, every equation balances and has bond energies, every level has a lesson just
+  before it, and every lesson has short pages, closed **bold** marks, titles of its own and pictures that exist.
 - `test/levels.test.js`: plays every level to the end on several seeds, as a player would, and the tube
   levels on a laptop-sized and a phone-sized screen.
 
