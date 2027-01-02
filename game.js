@@ -86,7 +86,10 @@ function fit() {
   if (box.width < 10 || box.height < 10) return;
   dpr = Math.min(devicePixelRatio || 1, 2);
   canvas.width = box.width * dpr; canvas.height = box.height * dpr;
-  scale = Math.sqrt(box.width * box.height / 480000);      // the same amount of room on every screen
+  // About the same amount of room on every screen. Big screens get up to half as much again, so atoms look
+  // smaller there; phones keep the smallest room, so atoms stay big enough to drag with a finger.
+  const area = box.width * box.height, room = 480000 * Math.min(1.5, Math.max(1, area / 500000));
+  scale = Math.sqrt(area / room);
   for (const s of [game, demo]) if (s) Rules.resize(s, box.width / scale, box.height / scale);
   // on a wide screen, keep tips in the open space left of the test tube
   const side = game && game.tube && game.h <= game.w * 1.2;
@@ -372,6 +375,10 @@ function drawGoals(bump) {
     return `<article class="goal${got >= count ? ' full' : ''}${key === bump ? ' bump' : ''}" data-goal="${key}" aria-label="${m.name}: ${got} of ${count}">${picture(key)}<div><h3${m.name.length > 14 ? ' class="long"' : ''}>${m.name}</h3><p>${pretty(m.formula)}</p><p class="dots">${dots}</p></div></article>`;
   }).join('');
   if (LEVELS[level].reaction) { $('goals').insertAdjacentHTML('afterbegin', '<article class="goal equation" id="equation"></article>'); drawEquation(); }
+  const task = document.createElement('article');        // shown only in the side column of a wide screen
+  task.className = 'goal task-card'; task.innerHTML = '<small>Your task</small><p></p>';
+  task.querySelector('p').textContent = LEVELS[level].how;
+  $('goals').prepend(task);
 }
 
 // The reaction card: a starting molecule fades once none of it is left whole, a product turns

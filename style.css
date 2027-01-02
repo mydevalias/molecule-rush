@@ -108,4 +108,17 @@ sub{font-size:.75em;line-height:0}
   .panel{gap:13px}.lead{font-size:16px}h2{font-size:28px}
 }
 @media(max-height:560px){#goals{height:90px}.goal svg{height:56px}}
+/* the task card appears only in the side column */
+.goal.task-card{display:none}
+/* wide screens: the task and the goal cards in a column on the left, the arena on the right */
+@media(min-width:1000px) and (min-height:560px){
+  body{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  #hud{grid-column:1/-1}
+  #goals{grid-column:1;grid-row:2;flex-direction:column;justify-content:flex-start;height:auto;overflow-y:auto;padding:6px 14px 14px;gap:10px}
+  #goals .goal{flex:none}
+  .goal.task-card{display:grid;grid-template-columns:1fr;align-content:start;gap:4px;padding:10px 14px;background:#f3f0f7}.goal.task-card small{color:var(--soft);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+  .goal.task-card p{font-size:15px;line-height:1.4}
+  #stage{grid-column:2;grid-row:2;border-radius:22px 0 0 0}
+  .home #stage{grid-column:1/-1;grid-row:1/-1}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
